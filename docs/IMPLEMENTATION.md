@@ -162,6 +162,20 @@ Three generated designs per plot (PRD section 5), each with a pass or fail check
 - Station distance is an input flag; the map does not compute it yet.
 - A floor can come back as two touching pieces split along a 60 m step line (a seam inside the building, harmless; the outline is still exact).
 
+## 9. Designs on the map (`web/src/components/designs`)
+
+The three designs from section 8, live in the app: a carousel under the rules panel, the picked design as a solid massing on the plot, its numbers and its checklist.
+
+- **When they run.** `DesignsProvider` calls `designs()` only when the plot has settled (PRD R9, "envelope per frame, designs on release"): on pointer release (16 ms later, so the gesture's final outline lands first), or 150 ms after the last change when no pointer is held (typed sizes, rotate buttons, keys). Inputs are compared by value, so the drawing tool writing the same outline twice does not run them twice. One run at a time, newest input wins. Mounted inside `ViewProvider` in `page.tsx`.
+- **While the plot changes.** The cards keep the last numbers, dimmed, with a quiet "Updating" in the header. The solid massing hides (it was made for the old outline) and the allowed space shows at full strength, live per frame as before. On release the new designs replace the old ones in one step.
+- **Carousel.** shadcn Carousel (Embla), about two cards visible with the third peeking, swipe on phones, drag or arrow keys on desktop. Each card: letter and name, height and floors, floor area and FAR used, and "11 of 11 checks" (red when any fail). A design that cannot fit says "Does not fit" and the engine's reason in plain words. Tap a card to place it, tap again to remove it.
+- **Placed design.** `DesignScene` renders the allowed space (`PlotEnvelope`, faint while a design is placed) and the design mesh with `MeshLayer look="solid"` in the designs' own `frame`. Floor lines: the engine merges equal floors into one prism, so a second `MeshLayer` draws a 2 cm band around every floor outline (2 cm off the wall), with no fill and only its edges, which gives one crisp line per floor. Picking a design switches the rules panel and the allowed space to the class the design is held to.
+- **Numbers and checklist.** Floors (and how many are parking), height, floor area against the cap, FAR used against the zone, open space (m², share, needed), estimated units and parking. The checklist is a shadcn Collapsible, open by default only when something fails; failing checks first, each with pass or fail, value, limit ("at least 6 m") and the rule source.
+- **Phones.** Under 640 px the overlay is the bottom area; the designs card moves above the rules there, because it is the result and the rules list is long.
+- **Checked** (4 Dec, dev build, Chromium, M4): numbers in the cards match `/engine-check` exactly for its sample plot (A 17 floors 51.0 m 8,368 m² FAR 7.00, B 18 floors 54.0 m, C 27 floors 87.0 m 7,089 m² FAR 5.93, all 11 of 11). Ground floor of the placed design sits 3.0 m inside every edge of a 40 x 30 m plot with 3 m setbacks (projected corners compared with the plot ring). Release to designs on screen 50 to 90 ms (engine 15 to 20 ms of that); exactly one run per release, none while held. Switching designs makes no engine call (one or two frames).
+- **Dev hooks.** `window.__gmDesignsResult` (last result) and `window.__gmDesigns` (release to shown times), development only.
+- **Not yet.** Entry side and the near-station flag are not passed (defaults: widest road, no station) until the roads work adds them to the plot state. No level 2 detail (glass, cores, balconies).
+
 ## Audits
 
 | Date | Scope | Auditor | Result |

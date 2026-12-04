@@ -1,0 +1,139 @@
+"use client";
+
+import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { usePlot } from "@/components/draw";
+import type { Design, DesignResult } from "@/lib/engine";
+import { checksText, checkValues, designRows, far, floorsText, m, m2, sortedChecks, STRATEGIES, STRATEGY_LETTER, STRATEGY_NAME } from "./design-data";
+import { useDesigns } from "./designs-context";
+
+function DesignCard({ d, selected, onPick }: { d: DesignResult; selected: boolean; onPick: () => void }) {
+  return (
+    <button type="button" className="design-card" aria-pressed={selected} onClick={onPick}>
+      <span className="design-card-name">
+        <span className="mono">{STRATEGY_LETTER[d.strategy]}</span>
+        {STRATEGY_NAME[d.strategy]}
+      </span>
+      {d.status === "fit" ? (
+        <>
+          <span className="design-card-line">
+            {m(d.height)}, {floorsText(d.floors.length)}
+          </span>
+          <span className="design-card-line">
+            {m2(d.gfa)}, FAR {far(d.far)}
+          </span>
+          <span className="design-card-checks" data-fail={d.failed > 0 || undefined}>
+            {checksText(d)}
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="design-card-status">Does not fit</span>
+          <span className="design-card-line">{d.reason.message}</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+function Checklist({ d }: { d: Design }) {
+  const [open, setOpen] = useState(d.failed > 0);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="design-checklist-trigger" />}>
+        <span>Checklist</span>
+        <span className="design-checklist-count" data-fail={d.failed > 0 || undefined}>
+          {d.failed > 0 ? `${d.failed} failing, ` : ""}
+          {d.passed} of {d.passed + d.failed} pass
+        </span>
+        <ChevronDownIcon data-open={open || undefined} className="design-chevron" />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <dl className="rules-list design-checks">
+          {sortedChecks(d).map((c, i) => {
+            const v = checkValues(c);
+            return (
+              <div key={`${c.id}-${c.edge ?? i}`} className="rules-row" data-fail={!c.pass || undefined}>
+                <dt>{c.label}</dt>
+                <dd className="rules-value design-check-value">
+                  {c.pass ? <CheckIcon aria-label="Pass" /> : <XIcon aria-label="Fail" />}
+                  {v.value}
+                </dd>
+                <dd className="rules-note">{c.pass ? "Pass" : "Fail"}, {v.limit}</dd>
+                <dd className="rules-source mono">{c.source}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** The three generated designs as a carousel; the picked one shows its numbers and checklist. */
+export function DesignsPanel() {
+  const { ring, zone } = usePlot();
+  const { result, busy, failed, selected, select, design } = useDesigns();
+  const [api, setApi] = useState<CarouselApi>();
+
+  // bring the picked card into view (phones show about two at a time)
+  useEffect(() => {
+    if (!api || !selected) return;
+    api.scrollTo(STRATEGIES.indexOf(selected));
+  }, [api, selected]);
+
+  if (!ring) return null;
+  if (result && !result.ok) return null; // the plot itself is not valid; the status line says why
+  const list = result?.ok ? STRATEGIES.map((s) => result.designs.find((d) => d.strategy === s)).filter((d): d is DesignResult => !!d) : [];
+
+  return (
+    <Card size="sm" className="designs-panel" data-busy={busy || undefined}>
+      <CardHeader>
+        <CardTitle>
+          <span className="mono">Designs</span>
+        </CardTitle>
+        <CardDescription>Three ways to build on this plot</CardDescription>
+        <CardAction>
+          <span className="designs-busy mono" aria-live="polite">
+            {busy ? "Updating" : ""}
+          </span>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {failed && !result && <p className="text-sm text-destructive">Designs could not be worked out</p>}
+        {!result && !failed && <p className="text-sm text-muted-foreground">Working out designs</p>}
+        {list.length > 0 && (
+          <Carousel setApi={setApi} opts={{ align: "start", containScroll: "trimSnaps" }} aria-label="Designs">
+            <CarouselContent className="-ml-2">
+              {list.map((d) => (
+                <CarouselItem key={d.strategy} className="basis-[46%] pl-2">
+                  <DesignCard d={d} selected={selected === d.strategy} onPick={() => select(selected === d.strategy ? null : d.strategy)} />
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+          </Carousel>
+        )}
+        {list.length > 0 && !design && <p className="text-xs text-muted-foreground">Pick a design to place it on the plot</p>}
+        {design?.status === "unfit" && <p className="text-xs text-muted-foreground">This one does not fit, so nothing is placed on the plot</p>}
+        {design?.status === "fit" && (
+          <>
+            <dl className="rules-list">
+              {designRows(design, zone.far).map((r) => (
+                <div key={r.label} className="rules-row">
+                  <dt>{r.label}</dt>
+                  <dd className="rules-value">{r.value}</dd>
+                  {r.note && <dd className="rules-note">{r.note}</dd>}
+                </div>
+              ))}
+            </dl>
+            <Checklist key={design.strategy} d={design} />
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

@@ -5,7 +5,7 @@ import type maplibregl from "maplibre-gl";
 import { useEffect } from "react";
 import { useLiveAnalysisContext, usePlot } from "@/components/draw";
 import { LAYER, useMap } from "@/components/map";
-import { EnvelopeLayer } from "@/components/scene";
+import { EnvelopeLayer, type EnvelopeLayerProps } from "@/components/scene";
 import type { LonLat } from "@/lib/engine";
 import { defaultClass } from "./rules-data";
 
@@ -27,8 +27,8 @@ function overlaps(b: LonLat[], plot: LonLat[]) {
 }
 import { useView } from "./view-context";
 
-/** The allowed space for the class picked in the rules panel, in 3D on the map. */
-export function PlotEnvelope() {
+/** The allowed space for the class picked in the rules panel, in 3D on the map. `style` (optional) changes its look, e.g. faint behind a design. */
+export function PlotEnvelope({ style }: { style?: EnvelopeLayerProps["style"] } = {}) {
   const { result } = useLiveAnalysisContext();
   const { heightClass } = useView();
   const map = useMap();
@@ -54,5 +54,5 @@ export function PlotEnvelope() {
   const available = analysis?.envelopes.map((e) => e.class) ?? [];
   const cls = analysis ? (heightClass && available.includes(heightClass) ? heightClass : defaultClass(analysis)) : null;
   // the drawing tool already draws the outline
-  return <EnvelopeLayer analysis={analysis} visibleClass={cls} showPlot={false} />;
+  return <EnvelopeLayer analysis={analysis} visibleClass={cls} showPlot={false} style={style} />;
 }
