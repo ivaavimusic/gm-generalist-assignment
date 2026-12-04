@@ -366,3 +366,5 @@
 .site-popover { width: min(18rem, calc(100vw - 24px)); }
 .rules-value { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .map-status[data-tone="warn"] { color: var(--foreground); }
+/* a pressed toggle reads clearly in the minimal greys (every toggle, not one component) */
+[data-slot="toggle-group-item"][aria-pressed="true"], [data-slot="toggle"][aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }

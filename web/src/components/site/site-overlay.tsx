@@ -234,19 +234,21 @@ export function SiteOverlay({ d }: { d: Drawing }) {
   const anchors = live.edges.map((e, i) => {
     const a = pts[i];
     const b = pts[(i + 1) % n];
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2;
+    // a road label sits a quarter of the way along its edge, clear of the frame's size badge mid side
+    const t = e.kind === "road" ? 0.25 : 0.5;
+    const mx = a.x + (b.x - a.x) * t;
+    const my = a.y + (b.y - a.y) * t;
     let nx = -(b.y - a.y);
     let ny = b.x - a.x;
     const l = Math.hypot(nx, ny) || 1;
     nx /= l;
     ny /= l;
-    if (nx * (mx - cx) + ny * (my - cy) < 0) {
+    if (nx * ((a.x + b.x) / 2 - cx) + ny * ((a.y + b.y) / 2 - cy) < 0) {
       nx = -nx;
       ny = -ny;
     }
     // past the frame and its side handles
-    const off = e.kind === "road" ? 46 : 0;
+    const off = e.kind === "road" ? 44 : 0;
     return { i, e, x: mx + nx * off, y: my + ny * off };
   });
 
