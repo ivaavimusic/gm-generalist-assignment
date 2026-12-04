@@ -23,11 +23,23 @@ function at(along: number, across: number): LonLat {
   return [BASE[0] + x / KX, BASE[1] + y / KY];
 }
 
-function site(depth: number, width = 40): SiteInput {
+/** "corner" adds a 6 m soi along the north side; past 60 m from Thonglor its lower limit takes over, so the height steps down. */
+type Sample = "front" | "corner";
+const SAMPLES: Record<Sample, { depth: number; label: string; text: string }> = {
+  front: { depth: 50, label: "One road", text: "40 by 50 m on Thonglor, a 24 m road" },
+  corner: { depth: 110, label: "Corner", text: "40 by 110 m on the corner of Thonglor and a 6 m soi" },
+};
+
+function site(depth: number, sample: Sample = "front", width = 40): SiteInput {
   const near = 12; // half the road width: the plot starts at the road edge
   return {
     plot: [at(width, near), at(0, near), at(0, near + depth), at(width, near + depth)],
-    edges: [{ kind: "road", road: 11, width: 24 }, { kind: "neighbour" }, { kind: "neighbour" }, { kind: "neighbour" }],
+    edges: [
+      { kind: "road", road: 11, width: 24 },
+      { kind: "neighbour" },
+      { kind: "neighbour" },
+      sample === "corner" ? { kind: "road", road: 900, width: 6 } : { kind: "neighbour" },
+    ],
     zone: { code: "ย.10", far: 8, osr: 0.04 },
   };
 }
@@ -68,6 +80,7 @@ export default function SceneCheck() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cls, setCls] = useState<HeightClass>("high");
+  const [sample, setSample] = useState<Sample>("front");
   const [steps, setSteps] = useState(false);
   const [live, setLive] = useState(false);
   const [check, setCheck] = useState(false);
@@ -75,10 +88,10 @@ export default function SceneCheck() {
   const updates = useRef(0);
 
   useEffect(() => {
-    analyse(site(50))
+    analyse(site(SAMPLES[sample].depth, sample))
       .then(({ result }) => (result.ok ? setAnalysis(result) : setError(result.error.code)))
       .catch(() => setError("engine"));
-  }, []);
+  }, [sample]);
 
   // Live test: the plot depth swings every frame, like dragging an edge, through the
   // latest-wins analyser. Reports frames per second and the longest frame.
@@ -100,7 +113,7 @@ export default function SceneCheck() {
       worst = Math.max(worst, now - last);
       last = now;
       frames++;
-      run(site(50 + 18 * Math.sin((now - t0) / 700)));
+      run(site(SAMPLES[sample].depth + 18 * Math.sin((now - t0) / 700), sample));
       if (now - windowStart >= 1000) {
         setStats({ fps: (frames * 1000) / (now - windowStart), worst, updates: updates.current });
         frames = 0;
@@ -112,7 +125,7 @@ export default function SceneCheck() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [live]);
+  }, [live, sample]);
 
   const plotKerb = useMemo(() => kerb(analysis), [analysis]);
   const env = analysis?.envelopes.find((e) => e.class === cls);
@@ -141,9 +154,18 @@ export default function SceneCheck() {
           <Card size="sm">
             <CardHeader>
               <CardTitle>Allowed space</CardTitle>
-              <CardDescription>Sample plot of 40 by 50 m on Thonglor, a 24 m road, zone ย.10</CardDescription>
+              <CardDescription>Sample plot of {SAMPLES[sample].text}, zone ย.10</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
+              <Tabs value={sample} onValueChange={(v) => setSample(v as Sample)}>
+                <TabsList className="w-full">
+                  {(Object.keys(SAMPLES) as Sample[]).map((k) => (
+                    <TabsTrigger key={k} value={k}>
+                      {SAMPLES[k].label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
               <Tabs value={cls} onValueChange={(v) => setCls(v as HeightClass)}>
                 <TabsList className="w-full">
                   {CLASSES.map((c) => (
