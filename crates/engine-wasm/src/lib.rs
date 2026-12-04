@@ -1,11 +1,16 @@
-//! Browser bridge. One call, `analyse`, takes the site as JSON with the plot in longitude and
+//! Browser bridge. `analyse_json` takes the site as JSON with the plot in longitude and
 //! latitude, and returns JSON with everything in local metres around `frame` (east, north, up).
+//! `site_init` loads the BMA roads and zones once; `live_json` then finds the roads and zone of a
+//! plot, merges what the user set by hand, and runs the analysis, all in one call.
 use engine::*;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
+mod live;
+pub use live::{live_json, site_init, site_json, site_loaded};
+
 #[derive(Deserialize)]
-struct Input {
+pub(crate) struct Input {
     /// plot corners as [lon, lat]
     plot: Vec<[f64; 2]>,
     edges: Vec<Edge>,
@@ -40,7 +45,7 @@ struct EnvelopeOut<'a> {
 }
 
 #[derive(Serialize)]
-struct Output<'a> {
+pub(crate) struct Output<'a> {
     ok: bool,
     frame: LocalFrame,
     plot: &'a Plot,
@@ -51,13 +56,18 @@ struct Output<'a> {
     envelopes: Vec<EnvelopeOut<'a>>,
 }
 
-fn err(code: &str, message: &str) -> String {
+pub(crate) fn err(code: &str, message: &str) -> String {
     serde_json::json!({ "ok": false, "error": { "code": code, "message": message } }).to_string()
 }
 
 /// Parse the input and run the analysis. Err is the JSON error reply.
 fn prepare(input: &str) -> Result<(Input, LocalFrame, Analysis), String> {
     let inp: Input = serde_json::from_str(input).map_err(|e| err("bad_input", &e.to_string()))?;
+    prepare_input(inp)
+}
+
+/// Run the analysis on a parsed input. Err is the JSON error reply.
+pub(crate) fn prepare_input(inp: Input) -> Result<(Input, LocalFrame, Analysis), String> {
     if inp.plot.is_empty() {
         return Err(err("too_few_corners", "no corners"));
     }
@@ -72,11 +82,8 @@ fn prepare(input: &str) -> Result<(Input, LocalFrame, Analysis), String> {
     Ok((inp, frame, a))
 }
 
-fn run(input: &str) -> String {
-    let (_, frame, a) = match prepare(input) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
+/// The analysis reply (`analyse_json`'s output) for a finished analysis.
+pub(crate) fn output(frame: LocalFrame, a: &Analysis) -> Output<'_> {
     let envelopes = a
         .envelopes
         .iter()
@@ -98,8 +105,15 @@ fn run(input: &str) -> String {
             }
         })
         .collect();
-    let out = Output { ok: true, frame, plot: &a.plot, edges: &a.edges, zone: &a.zone, highrise: &a.highrise, warnings: &a.warnings, envelopes };
-    serde_json::to_string(&out).unwrap_or_else(|e| err("internal", &e.to_string()))
+    Output { ok: true, frame, plot: &a.plot, edges: &a.edges, zone: &a.zone, highrise: &a.highrise, warnings: &a.warnings, envelopes }
+}
+
+fn run(input: &str) -> String {
+    let (_, frame, a) = match prepare(input) {
+        Ok(v) => v,
+        Err(e) => return e,
+    };
+    serde_json::to_string(&output(frame, &a)).unwrap_or_else(|e| err("internal", &e.to_string()))
 }
 
 #[derive(Serialize)]

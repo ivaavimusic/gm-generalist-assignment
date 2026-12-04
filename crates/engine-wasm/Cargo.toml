@@ -10,6 +10,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 engine = { path = "../engine" }
+site = { path = "../site" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 # must match the wasm-bindgen CLI used by scripts/build_engine_wasm.sh

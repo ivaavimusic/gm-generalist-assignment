@@ -3,39 +3,51 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Edge, LonLat, Zone } from "@/lib/engine";
 
-/** The one plot the user is working on, plus what lies beyond each edge and the zone. */
+/**
+ * The one plot the user is working on, and what the user set by hand. What lies beyond each edge
+ * and the zone come from the BMA data (found in the engine worker); the values the analysis
+ * actually ran with are `useLiveAnalysisContext().input`, always in step with its result.
+ */
 export type PlotState = {
   /** corners as [lon, lat], no closing point; null before anything is drawn */
   ring: LonLat[] | null;
-  /** one per edge (corner i to i + 1); null means not set yet, treated as a neighbour */
-  edges: (Edge | null)[];
-  zone: Zone;
+  /** one per edge (corner i to i + 1): set by hand, or null to use the BMA data. Kept while the corner count is unchanged */
+  overrides: (Edge | null)[];
+  /** zone set by hand, or null to use the BMA zone under the plot */
+  zoneOverride: Zone | null;
+  /** edge (corner i to i + 1) the user picked as the entry, or null for the widest road */
+  entry: number | null;
 };
 
 type PlotContextValue = PlotState & {
   setRing: (ring: LonLat[] | null) => void;
-  setEdges: (edges: (Edge | null)[]) => void;
-  setZone: (zone: Zone) => void;
+  /** set edges by hand (null hands an edge back to the data) */
+  setOverrides: (update: (prev: (Edge | null)[]) => (Edge | null)[]) => void;
+  setZone: (zone: Zone | null) => void;
+  setEntry: (edge: number | null) => void;
 };
 
 const PlotContext = createContext<PlotContextValue | null>(null);
 
-/** Default until the plot's own zone is looked up from the BMA zones. */
+/** Used when the plot is outside the BMA zone data. */
 export const DEFAULT_ZONE: Zone = { code: "ย.9", far: 7, osr: 0.045 };
 
 export function PlotProvider({ children }: { children: ReactNode }) {
   const [ring, setRingState] = useState<LonLat[] | null>(null);
-  const [edges, setEdges] = useState<(Edge | null)[]>([]);
-  const [zone, setZone] = useState<Zone>(DEFAULT_ZONE);
+  const [overrides, setOverridesState] = useState<(Edge | null)[]>([]);
+  const [zoneOverride, setZone] = useState<Zone | null>(null);
+  const [entry, setEntry] = useState<number | null>(null);
   // stable setter: the drawing tool keeps it for its whole life
   const setRing = useCallback((r: LonLat[] | null) => {
     setRingState(r);
-    // keep edge attributes only while the corner count is unchanged
-    setEdges((prev) => (r && prev.length === r.length ? prev : r ? r.map(() => null) : []));
+    // keep what the user set only while the corner count is unchanged
+    setOverridesState((prev) => (r && prev.length === r.length ? prev : r ? r.map(() => null) : []));
+    setEntry((prev) => (prev !== null && r && prev < r.length ? prev : null));
   }, []);
+  const setOverrides = useCallback((update: (prev: (Edge | null)[]) => (Edge | null)[]) => setOverridesState(update), []);
   const value = useMemo<PlotContextValue>(
-    () => ({ ring, edges, zone, setRing, setEdges, setZone }),
-    [ring, edges, zone, setRing],
+    () => ({ ring, overrides, zoneOverride, entry, setRing, setOverrides, setZone, setEntry }),
+    [ring, overrides, zoneOverride, entry, setRing, setOverrides],
   );
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") (window as unknown as { __gmRing: unknown }).__gmRing = ring;
