@@ -119,7 +119,7 @@ fn seg_seg_dist(a: Pt, b: Pt, c: Pt, d: Pt) -> f64 {
     seg_dist(a, c, d).min(seg_dist(b, c, d)).min(seg_dist(c, a, b)).min(seg_dist(d, a, b))
 }
 
-/// Road height plane at `p` (H-02 to H-04), taking the high side where `p` sits on a step line:
+/// Road height plane at `p` (H-02 to H-04), taking the high side where `p` sits on step lines:
 /// the limit jumps there, and overlay rounding can put a boundary vertex a hair onto the low side.
 pub fn road_limit(env: &Envelope, p: Pt) -> f64 {
     let at = |side: Pt| {
@@ -129,10 +129,10 @@ pub fn road_limit(env: &Envelope, p: Pt) -> f64 {
             .map(|l| l.at(p))
             .fold(f64::INFINITY, f64::min)
     };
-    env.domain_lines()
-        .iter()
-        .filter(|b| (dot(b.n, p) - b.c).abs() < 1e-3)
-        .fold(at(p), |h, b| h.max(at([p[0] - 2e-3 * b.n[0], p[1] - 2e-3 * b.n[1]])))
+    let near: Vec<_> = env.domain_lines().into_iter().filter(|b| (dot(b.n, p) - b.c).abs() < 1e-3).collect();
+    // where two step lines cross (each narrow edge has its own), the high side is off all of them
+    let off_all = near.iter().fold(p, |q, b| [q[0] - 2e-3 * b.n[0], q[1] - 2e-3 * b.n[1]]);
+    near.iter().fold(at(p).max(at(off_all)), |h, b| h.max(at([p[0] - 2e-3 * b.n[0], p[1] - 2e-3 * b.n[1]])))
 }
 
 /// What the checklist needs to know about a finished design.

@@ -44,12 +44,19 @@ fn site_strategy() -> impl Strategy<Value = (Vec<Pt>, Vec<Edge>, Zone, Option<us
     })
 }
 
+/// `p` moved off every step line it sits on (to the side where those limits are off).
+fn off_all(env: &Envelope, p: Pt) -> Pt {
+    env.domain_lines().iter().filter(|b| (dot(b.n, p) - b.c).abs() < 1e-3).fold(p, |q, b| [q[0] - 2e-3 * b.n[0], q[1] - 2e-3 * b.n[1]])
+}
+
 /// Height limit at `p`, high side on a step line (see props.rs).
 fn limit_hi(env: &Envelope, p: Pt) -> f64 {
     env.domain_lines()
         .iter()
         .filter(|b| (dot(b.n, p) - b.c).abs() < 1e-3)
         .fold(env.height_at(p), |h, b| h.max(env.height_with(p, [p[0] - 2e-3 * b.n[0], p[1] - 2e-3 * b.n[1]])))
+        // where two step lines cross, the high side is off both of them
+        .max(env.height_with(p, off_all(env, p)))
 }
 
 proptest! {
