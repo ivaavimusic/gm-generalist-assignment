@@ -32,9 +32,7 @@ function DesignCard({ d, selected, onPick }: { d: DesignResult; selected: boolea
         </>
       ) : (
         <>
-          <span className="design-card-checks" data-fail>
-            Does not fit
-          </span>
+          <span className="design-card-status">Does not fit</span>
           <span className="design-card-line">{d.reason.message}</span>
         </>
       )}
@@ -120,7 +118,7 @@ export function DesignsPanel() {
           </Carousel>
         )}
         {list.length > 0 && !design && <p className="text-xs text-muted-foreground">Pick a design to place it on the plot</p>}
-        {design?.status === "unfit" && <p className="text-sm text-muted-foreground">{design.reason.message}</p>}
+        {design?.status === "unfit" && <p className="text-xs text-muted-foreground">This one does not fit, so nothing is placed on the plot</p>}
         {design?.status === "fit" && (
           <>
             <dl className="rules-list">

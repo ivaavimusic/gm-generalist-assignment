@@ -353,8 +353,11 @@
 .design-card-line { font-size: 0.75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; line-height: 1.35; }
 .design-card-checks { margin-top: auto; padding-top: 4px; font-size: 0.75rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .design-card-checks[data-fail] { color: var(--destructive); }
+.design-card-status { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); }
 .designs-panel[data-busy] .design-card { opacity: 0.55; }
 .designs-busy { color: var(--muted-foreground); }
+/* phones: the overlay is a short bottom area, so the designs (the result) come before the long rules list */
+@media (max-width: 639px) { .map-overlay > .designs-panel { order: -1; } }
 .design-checklist-trigger { width: 100%; justify-content: flex-start; gap: 8px; padding-inline: 0; }
 .design-checklist-trigger:hover { background: transparent; }
 .design-checklist-count { margin-left: auto; color: var(--muted-foreground); font-variant-numeric: tabular-nums; font-weight: 400; }
