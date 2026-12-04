@@ -20,6 +20,7 @@ import { useView } from "@/components/rules/view-context";
 import { useScenePalette } from "@/components/scene";
 import { DEFAULT_ROAD_WIDTH, USER_ROAD_ID, type Analysis, type Edge, type LonLat, type ResolvedInput } from "@/lib/engine";
 import { ccwOf, edgeRule, fmtWidth, shortRoadName } from "./site-data";
+import { zoneCodeEn } from "@/lib/road-names";
 
 type Drawing = ReturnType<typeof usePlotDrawing>;
 
@@ -262,7 +263,7 @@ export function SiteOverlay({ d }: { d: Drawing }) {
   const barLeft = Math.min(Math.max(cx, half), size.width - half);
   const barTop = Math.min(lowest, size.height - 132);
 
-  const zone = site?.ok && site.site.zone && live.zone_detected ? site.site.zone.subzone : live.zone.code;
+  const zone = zoneCodeEn(site?.ok && site.site.zone && live.zone_detected ? site.site.zone.subzone : live.zone.code);
   // one choice per road: its longest edge
   const roadChoices = new Map<number, { edge: number; len: number; name: string }>();
   live.edges.forEach((e, i) => {

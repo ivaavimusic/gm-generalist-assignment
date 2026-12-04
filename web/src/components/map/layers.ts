@@ -71,7 +71,13 @@ export function addBmaLayers(map: Map, data: BmaData, theme: MapTheme, labelFont
       id: LAYER.zoneLabels, type: "symbol", source: LAYER.zones,
       filter: ["==", ["get", "label"], 1],
       layout: {
-        "text-field": ["get", "zone"],
+        // English: ย (Yor, residential) spelt out, e.g. ย.9 to Yor 9
+        "text-field": [
+          "case",
+          ["==", ["slice", ["get", "zone"], 0, 2], "ย."],
+          ["concat", "Yor ", ["slice", ["get", "zone"], 2]],
+          ["get", "zone"],
+        ],
         "text-font": labelFont,
         "text-size": 12,
         "text-letter-spacing": 0.04,

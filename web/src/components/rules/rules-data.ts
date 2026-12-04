@@ -1,5 +1,6 @@
 import type { Analysis, EnvelopeResult, HeightClass, ResolvedInput, SiteResult } from "@/lib/engine";
 import { fmtWidth, governingRoad, roadEstimated, roadName, shortRoadName } from "@/components/site/site-data";
+import { zoneCodeEn } from "@/lib/road-names";
 
 export const CLASS_LABEL: Record<HeightClass, string> = { low: "Up to 9 m", mid: "Under 23 m", high: "High-rise" };
 
@@ -42,7 +43,7 @@ export function ruleRows(a: Analysis, e: EnvelopeResult, input?: ResolvedInput |
   const rows: RuleRow[] = [
     {
       label: "Zone",
-      value: `${subzone ?? a.zone.code} · FAR ${a.zone.far}`,
+      value: `${zoneCodeEn(subzone ?? a.zone.code)} · FAR ${a.zone.far}`,
       note: `Open space ${(a.zone.osr * 100).toLocaleString()}% of floor area`,
       source: input && !input.zone_detected ? "Not from the zone map" : "City plan 2556",
     },

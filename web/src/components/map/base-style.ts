@@ -77,10 +77,18 @@ export function emptyStyle(): StyleSpecification {
 }
 
 /** A copy of the style with every paint colour turned to grey for the theme. */
+/** Base map labels in English only (the tiles carry Thai and Latin names; the default shows both). */
+const ENGLISH_LABEL = ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name:latin"], ["get", "name"]];
+
+function englishLabels(l: StyleSpecification["layers"][number]) {
+  if (l.type !== "symbol" || !l.layout || !("text-field" in l.layout)) return l;
+  return { ...l, layout: { ...l.layout, "text-field": ENGLISH_LABEL } } as typeof l;
+}
+
 export function themedStyle(style: StyleSpecification, theme: MapTheme): StyleSpecification {
   return {
     ...style,
-    layers: style.layers.map((l) =>
+    layers: style.layers.map(englishLabels).map((l) =>
       "paint" in l && l.paint
         ? ({
             ...l,

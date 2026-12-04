@@ -1,13 +1,10 @@
 import type { Analysis, EnvelopeResult, Limit, Pt, ResolvedInput } from "@/lib/engine";
+import { roadNameEn } from "@/lib/road-names";
 
-/** Short road name for labels: no "ถนน" or "ซอย" prefix, no bracketed alias. */
+/** Road name for labels, in English (the BMA data is Thai only, see scripts/road_names_en.py). */
 export function shortRoadName(name: string | null | undefined): string | null {
   if (!name) return null;
-  const s = name
-    .replace(/\s*\(.*?\)\s*/g, " ")
-    .replace(/^(ถนน|ซอย)\s*/, "")
-    .trim();
-  return s || name;
+  return roadNameEn(name);
 }
 
 export const fmtWidth = (w: number) => `${w.toLocaleString(undefined, { maximumFractionDigits: 2 })} m`;

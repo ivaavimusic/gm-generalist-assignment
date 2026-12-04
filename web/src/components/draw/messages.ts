@@ -1,4 +1,5 @@
 import type { EngineResult, ResolvedInput, SiteResult, SiteWarning } from "@/lib/engine";
+import { zoneCodeEn } from "@/lib/road-names";
 
 export type Tone = "ok" | "warn" | "error";
 export type Message = { tone: Tone; text: string };
@@ -47,7 +48,7 @@ function siteWarning(w: SiteWarning, input: ResolvedInput): string | null {
     case "plot_overlaps_road":
       return detected(w.edge) ? "The plot reaches into the road" : null;
     case "outside_zone_data":
-      return input.zone_detected ? null : `Outside the zone map, ${input.zone.code} rules used`;
+      return input.zone_detected ? null : `Outside the zone map, ${zoneCodeEn(input.zone.code)} rules used`;
     case "partly_outside_zone_data":
       return "Part of the plot is outside the zone map";
     case "crosses_zone_boundary":
@@ -55,7 +56,7 @@ function siteWarning(w: SiteWarning, input: ResolvedInput): string | null {
     case "near_zone_boundary":
       return `Near the ${w.zone} zone boundary, check the zone`;
     case "zone_source_conflict":
-      return `The BMA sources disagree on ${w.subzone}, the map figures are used`;
+      return `The BMA sources disagree on ${zoneCodeEn(w.subzone)}, the map figures are used`;
   }
 }
 
