@@ -65,6 +65,28 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 - Floating panels sit in `.map-overlay` (global rule in `globals.css`): top left on desktop, along the top on phones clear of the map buttons.
 - Tested in the browser: each preset gives its exact area (1,200, 1,452 and 1,152 m²), pen drawing replaces the plot, a crossing click is refused with the message, phone width works.
 - Not yet: edges are all treated as neighbours until road detection (`crates/site`) is wired in; the zone defaults to ย.9 until the zone lookup is wired in.
+## 4. Site data (`crates/site`, Rust)
+
+Turns a drawn plot (longitude and latitude) into the engine's inputs from the official BMA extract, so the user only draws. No file access; the caller passes the GeoJSON text. Builds for `wasm32-unknown-unknown`; the bridge is not wired yet.
+
+| Module | Job |
+|---|---|
+| `data.rs` | Parses `roads.geojson` (LineString or MultiLineString centrelines) and `zones.geojson` (Polygon or MultiPolygon). Thai numerals to Arabic, OSR percent to a fraction, width estimate for missing widths, joins records of one road into one road id |
+| `roads.rs` | Per edge: is there a centreline parallel to it, outside it, about half the road width away, along enough of it. Returns road id, BMA record, name, width, whether estimated, measured offset, coverage, angle, confidence. Also the distinct roads with their edges and frontage |
+| `zones.rs` | Area share of the plot in each zone polygon (with holes), the governing zone (lowest FAR), boundary and source-conflict warnings |
+| `thai.rs` | Thai digits, road-name keys |
+| `lib.rs` | `SiteData::from_geojson(roads, zones)`, `SiteData::analyse(plot) -> Site`. `Site` holds edges, roads, `needs_entry_choice` (two or more roads), zone, zone shares, warnings, and converts to `engine::SiteInput` |
+
+**Tests.** `cargo test -p site --release`
+- 26 unit tests: parsing and width rules, name keys, road at half width, clockwise input, too far or inside, skewed roads, partial overlap, corner plot, one road in two records, duplicate records, overlap and estimate warnings, zone share, crossing (stricter used), near boundary, same-rule sub-zones, holes, outside, ย.9-4 conflict.
+- 3 property tests: a road along a random side of a random rotated rectangle is found with its width and no other side is marked; a road beyond the tolerance is never found; the result follows the corners when the start corner or winding changes.
+- 7 tests on the real extract: loads 141 roads and 9 zones (16 estimated widths); a plot on Thonglor finds the 24 m road on its front edge only, zone ย.9-19 (FAR 7, OSR 4.5%) and runs through `engine::analyse` with high-rise allowed; a corner of Thonglor and Soi 23 finds both roads and asks for the entry; a lot 50 m back finds no road; a detection sweep (a plot beside every straight centreline stretch of 40 m or more, both sides, 1,606 plots) finds the right road 100% of the time at the ideal offset, 1.5 m nearer and 3 m farther, and 5.7% when set 9 m back; a zone sweep (2,548 plots on a 50 m grid) finds a zone for every plot, 74 crossing and 71 near-boundary warnings; speed 0.013 ms per plot (budget is per pointer move).
+
+**Known limits.**
+- The centreline data is the reference; plot outlines are not snapped to it. A plot drawn well into the road gets a "plot overlaps road" warning, nothing more.
+- Width is the right of way of the matched record; road widening lines (planned widths) are not modelled.
+- Confidence is a heuristic (coverage x angle fit x offset fit), not a probability.
+- Only the ย.1 to ย.10 Regulation values are known for the source-conflict check.
 
 ## Audits
 
