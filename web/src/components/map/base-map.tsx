@@ -11,6 +11,11 @@ import { decodeBuildings } from "./decode-buildings";
 import { addBmaLayers, themeBmaLayers } from "./layers";
 import { useSetMap } from "./map-context";
 
+/** Isometric look by default: tilted, turned so the main sois run up the screen, narrow lens so
+ * buildings keep near-parallel sides. The view control switches to a flat top view and back. */
+export const ISO_VIEW = { pitch: 55, bearing: -17, fov: 12 };
+export const TOP_VIEW = { pitch: 0, bearing: 0, fov: 36.87 };
+
 declare global {
   interface Window {
     /** Dev only, for checks from the console. */
@@ -81,12 +86,56 @@ export function BaseMap() {
         maxBounds: MAX_BOUNDS,
         minZoom: 13,
         maxZoom: 19.5,
-        pitch: 0,
+        // a side top view from the start; right drag or two fingers rotate and tilt, the compass resets north
+        pitch: ISO_VIEW.pitch,
+        bearing: ISO_VIEW.bearing,
         maxPitch: 70,
         attributionControl: { compact: true },
         renderWorldCopies: false,
       });
-      map.addControl(new maplibre.NavigationControl({ visualizePitch: true }), "top-right");
+      // compass resets north only, so the tilt stays; ctrl or right drag (two fingers on touch) rotates and tilts
+      map.setVerticalFieldOfView(ISO_VIEW.fov);
+      map.addControl(new maplibre.NavigationControl({ visualizePitch: false, visualizeRoll: false }), "top-right");
+      // Cmd + drag on a Mac does what Ctrl + drag does: up and down tilt, left and right rotate
+      const canvas = map.getCanvasContainer();
+      let last: { x: number; y: number } | null = null;
+      canvas.addEventListener("mousedown", (e) => {
+        if (!e.metaKey || e.button !== 0 || !map) return;
+        e.preventDefault();
+        e.stopPropagation();
+        last = { x: e.clientX, y: e.clientY };
+        map.dragPan.disable();
+      }, { capture: true, signal: abort.signal });
+      window.addEventListener("mousemove", (e) => {
+        if (!last || !map) return;
+        const dx = e.clientX - last.x;
+        const dy = e.clientY - last.y;
+        last = { x: e.clientX, y: e.clientY };
+        map.jumpTo({ bearing: map.getBearing() + dx * 0.5, pitch: Math.max(0, Math.min(70, map.getPitch() - dy * 0.5)) });
+      }, { signal: abort.signal });
+      window.addEventListener("mouseup", () => {
+        if (!last || !map) return;
+        last = null;
+        map.dragPan.enable();
+      }, { signal: abort.signal });
+      // trackpad: Safari's two-finger rotate turns the view; Option + two-finger scroll rotates (sideways)
+      // and tilts (up and down) in every browser. Bearing is unbounded, so the view turns a full 360.
+      type Gesture = Event & { rotation: number };
+      let g0 = 0;
+      canvas.addEventListener("gesturestart", (e) => {
+        e.preventDefault();
+        g0 = map?.getBearing() ?? 0;
+      }, { signal: abort.signal });
+      canvas.addEventListener("gesturechange", (e) => {
+        e.preventDefault();
+        map?.jumpTo({ bearing: g0 - (e as Gesture).rotation });
+      }, { signal: abort.signal });
+      canvas.addEventListener("wheel", (e) => {
+        if (!e.altKey || !map) return;
+        e.preventDefault();
+        e.stopPropagation();
+        map.jumpTo({ bearing: map.getBearing() + e.deltaX * 0.4, pitch: Math.max(0, Math.min(70, map.getPitch() - e.deltaY * 0.3)) });
+      }, { capture: true, passive: false, signal: abort.signal });
       map.on("load", () => {
         if (!map) return;
         addBmaLayers(map, { buildings: decodeBuildings(packed), roads, zones }, themeRef.current, firstFont(style));

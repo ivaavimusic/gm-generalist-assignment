@@ -1,4 +1,4 @@
-import type { ExpressionSpecification, GeoJSONSourceSpecification, Map } from "maplibre-gl";
+import type { ExpressionSpecification, GeoJSONSourceSpecification, LightSpecification, Map } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import type { MapTheme } from "./base-style";
 import { BMA_ATTRIBUTION, LAYER } from "./config";
@@ -23,6 +23,12 @@ function buildingColour(theme: MapTheme): ExpressionSpecification {
     ["interpolate", ["linear"], ["get", "h"], 0, p.low, 120, p.high],
   ];
 }
+
+/** Soft light per theme so walls read as gentle greys, not black. */
+const LIGHT: Record<MapTheme, LightSpecification> = {
+  light: { anchor: "viewport", color: "#ffffff", intensity: 0.25, position: [1.15, 200, 40] },
+  dark: { anchor: "viewport", color: "#ffffff", intensity: 0.25, position: [1.15, 200, 40] },
+};
 
 export type BmaData = { buildings: FeatureCollection; roads: FeatureCollection; zones: FeatureCollection };
 
@@ -59,8 +65,7 @@ export function addBmaLayers(map: Map, data: BmaData, theme: MapTheme, labelFont
       "fill-extrusion-vertical-gradient": true,
     },
   });
-  // Soft, even light so walls read as gentle greys, not black.
-  map.setLight({ anchor: "viewport", color: "#ffffff", intensity: 0.25, position: [1.15, 200, 40] });
+  map.setLight(LIGHT[theme]);
   if (labelFont) {
     map.addLayer({
       id: LAYER.zoneLabels, type: "symbol", source: LAYER.zones,
@@ -81,6 +86,7 @@ export function addBmaLayers(map: Map, data: BmaData, theme: MapTheme, labelFont
 export function themeBmaLayers(map: Map, theme: MapTheme) {
   const p = PALETTE[theme];
   if (map.getLayer(LAYER.buildings)) map.setPaintProperty(LAYER.buildings, "fill-extrusion-color", buildingColour(theme));
+  map.setLight(LIGHT[theme]);
   if (map.getLayer(LAYER.roads)) map.setPaintProperty(LAYER.roads, "line-color", p.road);
   if (map.getLayer(LAYER.zones)) map.setPaintProperty(LAYER.zones, "line-color", p.zone);
   if (map.getLayer(LAYER.zoneLabels)) {

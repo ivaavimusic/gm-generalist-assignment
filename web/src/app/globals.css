@@ -55,6 +55,8 @@
 /* panel house style (ivaavi.xyz). Tokens only: change looks here, never per component. */
 :root {
   --background: #ffffff;
+  /* what the map fades into at its edges */
+  --map-edge: #e4e4e4;
   --foreground: #0a0a0a;
   --card: #ffffff;
   --card-foreground: #0a0a0a;
@@ -97,6 +99,7 @@
 
 .dark {
   --background: #0c0c0c;
+  --map-edge: #0c0c0c;
   --foreground: #ececec;
   --card: #0c0c0c;
   --card-foreground: #ececec;
@@ -157,7 +160,7 @@
 /* map: full-size map in a panel; the four edges fade and blur like a curved surface.
  Not in a layer on purpose: MapLibre's own CSS is unlayered and would otherwise win. */
 .map-panel { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 0; }
-.map-panel > .map-stage { position: absolute; inset: 0; background: var(--background); }
+.map-panel > .map-stage { position: absolute; inset: 0; background: var(--map-edge); }
 .map-stage {
   --map-fade: clamp(28px, 6vw, 72px);
   --map-blur: clamp(36px, 8vw, 96px);
@@ -191,14 +194,57 @@
 .dark .map-stage .maplibregl-ctrl-group button .maplibregl-ctrl-icon,
 .dark .map-stage .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
-/* floating panels over the map (plot tools, rules, designs): top left on desktop, top on phones,
- clear of the map buttons on the right */
+/* left tool rail over the map: icons only, labels slide out on hover or keyboard focus (like Canva) */
+.tool-rail {
+  position: absolute; z-index: 3; left: 12px; top: 12px;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  width: 48px; overflow: hidden;
+  background: var(--card); color: var(--card-foreground);
+  border-radius: calc(var(--radius) + 4px);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 8px 24px -12px rgb(0 0 0 / 0.25);
+  transition: width 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.tool-rail .rail-tool { width: 100%; height: 36px; justify-content: flex-start; gap: 12px; padding: 0 10px; }
+.tool-rail .rail-label { opacity: 0; transition: opacity 120ms; }
+.rail-sep { height: 1px; margin: 4px 6px; background: var(--border); flex-shrink: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .tool-rail:hover, .tool-rail:has(:focus-visible) { width: 172px; }
+  .tool-rail:hover .rail-label, .tool-rail:has(:focus-visible) .rail-label { opacity: 1; transition-delay: 60ms; }
+}
+
+/* 3D or top view switch, under the map's zoom and compass buttons */
+.map-view-toggle { position: absolute; z-index: 2; top: 116px; right: 10px; }
+
+/* one line status at the bottom centre of the map */
+.map-status {
+  position: absolute; z-index: 2; left: 50%; bottom: 40px; transform: translateX(-50%);
+  max-width: calc(100% - 140px); padding: 6px 12px; border-radius: 999px;
+  background: var(--card); color: var(--muted-foreground); font-size: 0.8125rem; text-align: center;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+.map-status[data-tone="error"] { color: var(--destructive); }
+
+/* action bar above the selected plot (rotate, delete), positioned from the map in px */
+.plot-actions {
+  position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 14px));
+  display: flex; align-items: center; gap: 2px; padding: 4px;
+  background: var(--card); color: var(--card-foreground); border-radius: var(--radius);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 8px 24px -12px rgb(0 0 0 / 0.25);
+}
+.plot-actions .plot-rotate-handle { cursor: grab; touch-action: none; min-width: 64px; font-variant-numeric: tabular-nums; }
+.plot-actions .plot-rotate-handle:active { cursor: grabbing; }
+.plot-actions-sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--border); }
+
+/* floating panels on the right, beside the map buttons (rules, designs). Phones: along the bottom. */
 .map-overlay {
-  position: absolute; z-index: 2; top: 12px; left: 12px; right: 56px;
+  position: absolute; z-index: 2; right: 56px; top: 12px; width: 340px;
+  max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }
-.map-overlay > * { pointer-events: auto; }
-@media (min-width: 640px) { .map-overlay { right: auto; width: 340px; } }
+.map-overlay > * { pointer-events: auto; flex-shrink: 0; }
+@media (max-width: 639px) {
+  .map-overlay { left: 12px; right: 12px; top: auto; bottom: 40px; width: auto; max-height: 45%; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

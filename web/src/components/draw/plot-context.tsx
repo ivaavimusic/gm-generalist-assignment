@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Edge, LonLat, Zone } from "@/lib/engine";
 
 /** The one plot the user is working on, plus what lies beyond each edge and the zone. */
@@ -37,6 +37,9 @@ export function PlotProvider({ children }: { children: ReactNode }) {
     () => ({ ring, edges, zone, setRing, setEdges, setZone }),
     [ring, edges, zone, setRing],
   );
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __gmRing: unknown }).__gmRing = ring;
+  }, [ring]);
   return <PlotContext.Provider value={value}>{children}</PlotContext.Provider>;
 }
 

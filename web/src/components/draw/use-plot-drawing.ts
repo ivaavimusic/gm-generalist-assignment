@@ -10,18 +10,46 @@ import {
   type HexColor,
 } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useTheme } from "next-themes";
 import { useMap } from "@/components/map";
 import type { LonLat } from "@/lib/engine";
-import { plotMessage } from "./messages";
 import { usePlot } from "./plot-context";
 import { presetRing, type PresetId } from "./presets";
-import { useLiveAnalysisContext } from "./analysis-context";
 
 const MAX_CORNERS = 24;
 
-type Mode = "idle" | "draw" | "edit";
+export type DrawMode = "idle" | "draw" | "edit";
+
+function inks(dark: boolean) {
+  const ink: HexColor = dark ? "#f2f2f2" : "#111111";
+  const paper: HexColor = dark ? "#111111" : "#ffffff";
+  return {
+    polygon: {
+      fillColor: ink,
+      fillOpacity: 0.08,
+      outlineColor: ink,
+      outlineWidth: 2,
+      closingPointColor: paper,
+      closingPointOutlineColor: ink,
+      closingPointWidth: 5,
+      closingPointOutlineWidth: 2,
+    },
+    select: {
+      selectedPolygonColor: ink,
+      selectedPolygonFillOpacity: 0.1,
+      selectedPolygonOutlineColor: ink,
+      selectedPolygonOutlineWidth: 2,
+      selectionPointColor: paper,
+      selectionPointOutlineColor: ink,
+      selectionPointWidth: 5,
+      selectionPointOutlineWidth: 2,
+      midPointColor: ink,
+      midPointOutlineColor: paper,
+      midPointWidth: 3,
+      midPointOutlineWidth: 1,
+    },
+  };
+}
 
 function ringOf(f: GeoJSONStoreFeatures | undefined): LonLat[] | null {
   if (!f || f.geometry.type !== "Polygon") return null;
@@ -29,21 +57,25 @@ function ringOf(f: GeoJSONStoreFeatures | undefined): LonLat[] | null {
   return coords.slice(0, -1).map(([x, y]) => [x, y]);
 }
 
-/** Pen, preset shapes and corner editing for the one plot, with live validation. */
-export function PlotDraw() {
+/** Terra Draw on the map: pen, preset shapes and corner editing for the one plot, with live validation. */
+export function usePlotDrawing() {
   const map = useMap();
   const { ring, setRing } = usePlot();
-  const { result } = useLiveAnalysisContext();
   const drawRef = useRef<TerraDraw | null>(null);
   const plotIdRef = useRef<string | number | null>(null);
-  const [mode, setMode] = useState<Mode>("idle");
+  const [mode, setMode] = useState<DrawMode>("idle");
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [selected, setSelected] = useState(false);
+  const { resolvedTheme } = useTheme();
+  const dark = resolvedTheme === "dark";
+  const darkRef = useRef(dark);
+  useEffect(() => {
+    darkRef.current = dark;
+  }, [dark]);
 
   useEffect(() => {
     if (!map) return;
-    const dark = document.documentElement.classList.contains("dark");
-    const ink: HexColor = dark ? "#f2f2f2" : "#111111";
-    const paper: HexColor = dark ? "#111111" : "#ffffff";
+    const styles = inks(darkRef.current);
 
     // block shapes the engine would reject anyway, and say why
     const validation = (feature: GeoJSONStoreFeatures) => {
@@ -57,45 +89,27 @@ export function PlotDraw() {
     };
 
     const draw = new TerraDraw({
-      adapter: new TerraDrawMapLibreGLAdapter({ map }),
+      // a few pixels of slack so a click on the plot does not nudge it
+      adapter: new TerraDrawMapLibreGLAdapter({ map, minPixelDragDistanceSelecting: 6, minPixelDragDistance: 4 }),
       modes: [
         new TerraDrawPolygonMode({
           validation,
-          styles: {
-            fillColor: ink,
-            fillOpacity: 0.08,
-            outlineColor: ink,
-            outlineWidth: 2,
-            closingPointColor: paper,
-            closingPointOutlineColor: ink,
-            closingPointWidth: 5,
-            closingPointOutlineWidth: 2,
-          },
+          styles: styles.polygon,
         }),
         new TerraDrawSelectMode({
           flags: {
             polygon: {
               feature: {
                 draggable: true,
+                // keyboard extras: hold R and drag to rotate, S to scale (the action bar has a rotate handle)
+                rotateable: true,
+                scaleable: true,
                 validation,
                 coordinates: { midpoints: true, draggable: true, deletable: true },
               },
             },
           },
-          styles: {
-            selectedPolygonColor: ink,
-            selectedPolygonFillOpacity: 0.1,
-            selectedPolygonOutlineColor: ink,
-            selectedPolygonOutlineWidth: 2,
-            selectionPointColor: paper,
-            selectionPointOutlineColor: ink,
-            selectionPointWidth: 5,
-            selectionPointOutlineWidth: 2,
-            midPointColor: ink,
-            midPointOutlineColor: paper,
-            midPointWidth: 3,
-            midPointOutlineWidth: 1,
-          },
+          styles: styles.select,
         }),
       ],
     });
@@ -127,6 +141,10 @@ export function PlotDraw() {
         setMode("edit");
       }
     });
+    draw.on("select", (id) => {
+      if (id === plotIdRef.current) setSelected(true);
+    });
+    draw.on("deselect", () => setSelected(false));
     draw.on("change", (ids) => {
       if (plotIdRef.current !== null && ids.includes(plotIdRef.current)) sync();
     });
@@ -138,6 +156,15 @@ export function PlotDraw() {
       plotIdRef.current = null;
     };
   }, [map, setRing]);
+
+  // follow the theme without restarting the drawing (which would drop the plot)
+  useEffect(() => {
+    const draw = drawRef.current;
+    if (!draw) return;
+    const styles = inks(dark);
+    draw.setModeStyles("polygon", styles.polygon);
+    draw.setModeStyles("select", styles.select);
+  }, [dark]);
 
   const startPen = useCallback(() => {
     const draw = drawRef.current;
@@ -179,54 +206,34 @@ export function PlotDraw() {
     plotIdRef.current = null;
     setRing(null);
     setBlocked(null);
+    setSelected(false);
     setMode("idle");
   }, [setRing]);
 
-  const status = blocked ? { tone: "error" as const, text: blocked } : plotMessage(ring ? result : null);
-  const hint =
-    mode === "draw"
-      ? "Click to add corners, click the first corner to finish"
-      : mode === "edit"
-        ? "Drag corners to reshape, drag a midpoint to add a corner"
-        : "Draw a plot, or start from a shape";
-
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>
-          <span className="mono">Plot</span>
-        </CardTitle>
-        <CardDescription>{hint}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant={mode === "draw" ? "default" : "outline"} onClick={startPen} disabled={!map}>
-            Draw
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => placePreset("rectangle")} disabled={!map}>
-            Rectangle
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => placePreset("l-shape")} disabled={!map}>
-            L shape
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => placePreset("trapezoid")} disabled={!map}>
-            Trapezoid
-          </Button>
-          {ring && (
-            <Button size="sm" variant="ghost" onClick={clear}>
-              Clear
-            </Button>
-          )}
-        </div>
-        {status && (
-          <p
-            role="status"
-            className={status.tone === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
-          >
-            {status.text}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+  /** Replace the plot outline (used by rotate). Rounded to 8 decimals, which the drawing library needs. */
+  const setOutline = useCallback(
+    (r: LonLat[]) => {
+      const draw = drawRef.current;
+      const id = plotIdRef.current;
+      if (!draw || id === null) return false;
+      const round = (v: number) => Math.round(v * 1e8) / 1e8;
+      const rr = r.map(([x, y]) => [round(x), round(y)] as LonLat);
+      const geometry = { type: "Polygon" as const, coordinates: [[...rr, rr[0]]] };
+      draw.updateFeatureGeometry(id, geometry);
+      setRing(rr);
+      return true;
+    },
+    [setRing],
   );
+
+  const edit = useCallback(() => {
+    const draw = drawRef.current;
+    const id = plotIdRef.current;
+    if (!draw || id === null) return;
+    draw.setMode("select");
+    draw.selectFeature(id);
+    setMode("edit");
+  }, []);
+
+  return { map, ring, ready: !!map, mode, blocked, selected, hasPlot: !!ring, startPen, placePreset, clear, edit, setOutline };
 }

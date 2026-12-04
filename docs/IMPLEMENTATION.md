@@ -65,6 +65,15 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 - Floating panels sit in `.map-overlay` (global rule in `globals.css`): top left on desktop, along the top on phones clear of the map buttons.
 - Tested in the browser: each preset gives its exact area (1,200, 1,452 and 1,152 m²), pen drawing replaces the plot, a crossing click is refused with the message, phone width works.
 - Not yet: edges are all treated as neighbours until road detection (`crates/site`) is wired in; the zone defaults to ย.9 until the zone lookup is wired in.
+### Workspace UI (4 Dec evening, founder feedback)
+
+- Left tool rail (top left, like Canva): icons only, labels slide out on hover with a fine pointer or on keyboard focus. Edit corners, Draw, Rectangle, L shape, Trapezoid, Clear, light and dark switch.
+- Selected plot gets a small action bar above it: rotate 15 degrees either way, a drag handle that rotates freely (Shift snaps to 15), and delete. Rotation is done in local metres about the corner centre (`rotate.ts`) and pushed back with `updateFeatureGeometry`.
+- The whole plot drags to move; corners drag to reshape; midpoints add corners. A 6 px threshold stops a click from nudging the plot.
+- Status is one quiet line at the bottom centre (drawing hint, problem, or plot area). The rules panel sits on the right.
+- Map view: isometric by default (pitch 55, bearing -17 so the main sois run up the screen, 12 degree lens so walls stay near parallel). A 3D or top view button sits under the map buttons; the compass resets north only and keeps the tilt. Ctrl or Cmd + drag tilts and rotates, Safari two-finger rotate turns the view, Option + two-finger scroll rotates and tilts in any browser. Bearing is unbounded so the view turns a full 360.
+- The map edge fades into `--map-edge` (grey in light mode, near black in dark).
+
 ## 6. Site data (`crates/site`, Rust)
 
 Turns a drawn plot (longitude and latitude) into the engine's inputs from the official BMA extract, so the user only draws. No file access; the caller passes the GeoJSON text. Builds for `wasm32-unknown-unknown`; the bridge is not wired yet.
