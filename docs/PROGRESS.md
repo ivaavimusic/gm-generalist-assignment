@@ -11,8 +11,8 @@ Clock: started 2026-12-04 16:04 IST, deadline 2026-12-06 16:04 IST. Submit by 15
 ## Build order (priority, top first)
 | # | Item | Status |
 |---|---|---|
-| 1 | Engine crate: plot validation, per-edge setbacks, envelope, caps, with tests (port spike after re-running it) | next |
-| 2 | wasm build + Web Worker bridge in Next.js, live on Cloudflare | todo |
+| 1 | Engine crate: plot validation, per-edge setbacks, envelope, caps, with tests (port spike after re-running it) | done (28 tests, properties pass on 5,000 random plots, 0.19 ms per analysis) |
+| 2 | wasm build + Web Worker bridge in Next.js, live on Cloudflare | next |
 | 3 | Map: top-down MapLibre with BMA buildings in 3D, faded edges | todo |
 | 4 | Drawing: pen, presets, vertex edit, validation warnings | todo |
 | 5 | Road detection from BMA roads, road popover with rules, entry dialog for corner plots | todo |

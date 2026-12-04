@@ -1,0 +1,14 @@
+[package]
+name = "engine"
+version = "0.1.0"
+edition = "2024"
+description = "Plot feasibility geometry: plot validation, per-edge setbacks, height envelope, FAR and open space caps"
+license = "MIT"
+
+[dependencies]
+earcutr = "0.5"
+i_overlay = "9.2"
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+proptest = "1.12"
