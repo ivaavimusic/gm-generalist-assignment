@@ -1,0 +1,36 @@
+# Progress
+
+Clock: started 2026-12-04 16:04 IST, deadline 2026-12-06 16:04 IST. Submit by 15:00 IST on the 6th at the latest.
+
+## Done
+- Starter: Next.js + shadcn on Cloudflare, Rust API Worker, hybrid crypto crate, live URLs
+- Research: zoning, building rules, site data, geometry spike (`research/`)
+- Official BMA data extract for Thonglor and Ekkamai, terms, data notice, licence
+- PRD and technical framework (this folder)
+
+## Build order (priority, top first)
+| # | Item | Status |
+|---|---|---|
+| 1 | Engine crate: plot validation, per-edge setbacks, envelope, caps, with tests (port spike after re-running it) | next |
+| 2 | wasm build + Web Worker bridge in Next.js, live on Cloudflare | todo |
+| 3 | Map: top-down MapLibre with BMA buildings in 3D, faded edges | todo |
+| 4 | Drawing: pen, presets, vertex edit, validation warnings | todo |
+| 5 | Road detection from BMA roads, road popover with rules, entry dialog for corner plots | todo |
+| 6 | Rules panel with numbers and sources | todo |
+| 7 | Envelope in 3D with rule toggles | todo |
+| 8 | Designs A, B, C + checklists + design carousel | todo |
+| 9 | Building type carousel (condo, then one more) | todo |
+| 10 | Trust: indicative note, estimated tags, zone-boundary warning, attribution | todo |
+| 11 | Level 2 detail on designs | todo |
+| 12 | Camera: orbit, fly, cinematic | todo |
+| 13 | Break-it test pass, mobile pass, performance pass | todo |
+| 14 | Submission: repo public, doc, transcripts, founder's own writing | todo |
+| 15 | Stretch: street-level walk mode | stretch |
+
+## Blocked
+Nothing.
+
+## Needs the founder
+- Write parts 3, 5 and 7 of the submission doc (own words)
+- Pick the "best project" link for part 6
+- Export transcripts of this session and the next research or planning ones
