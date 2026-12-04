@@ -13,7 +13,7 @@ fn star(n: usize, jit: &[f64], rad: &[f64]) -> Vec<Pt> {
         .collect()
 }
 
-fn site_strategy() -> impl Strategy<Value = (Vec<Pt>, Vec<Edge>, Zone, Option<usize>, bool)> {
+fn site_strategy() -> impl Strategy<Value = (Vec<Pt>, Vec<Edge>, Zone, Option<usize>, bool, BuildingType)> {
     (4usize..11).prop_flat_map(|n| {
         (
             proptest::collection::vec(0.0f64..1.0, n),
@@ -22,8 +22,9 @@ fn site_strategy() -> impl Strategy<Value = (Vec<Pt>, Vec<Edge>, Zone, Option<us
             0u8..3,
             proptest::option::of(0usize..n),
             any::<bool>(),
+            any::<bool>(),
         )
-            .prop_map(move |(j, r, e, z, entry, station)| {
+            .prop_map(move |(j, r, e, z, entry, station, office)| {
                 let edges = e
                     .into_iter()
                     .map(|(k, w)| match k {
@@ -39,7 +40,8 @@ fn site_strategy() -> impl Strategy<Value = (Vec<Pt>, Vec<Edge>, Zone, Option<us
                     1 => Zone::new("ย.9", 7.0, 0.045),
                     _ => Zone::new("ย.10", 8.0, 0.04),
                 };
-                (star(n, &j, &r), edges, zone, entry, station)
+                let t = if office { BuildingType::Office } else { BuildingType::Condo };
+                (star(n, &j, &r), edges, zone, entry, station, t)
             })
     })
 }
@@ -63,8 +65,8 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(200))]
 
     #[test]
-    fn designs_follow_every_rule((plot, edges, zone, entry, station) in site_strategy()) {
-        let a = analyse(&SiteInput { plot, edges, zone: zone.clone() }, None);
+    fn designs_follow_every_rule((plot, edges, zone, entry, station, t) in site_strategy()) {
+        let a = analyse_as(&SiteInput { plot, edges, zone: zone.clone() }, None, t);
         prop_assume!(a.is_ok());
         let a = a.unwrap();
         let out = designs(&a, &DesignOptions { entry_edge: entry, near_station: station });
@@ -105,19 +107,30 @@ proptest! {
                 prop_assert!(gfa <= env.caps.max_gfa + 1e-6);
             }
             prop_assert!(gfa <= zone.far * a.plot.area + 1e-6);
-            if (zone.code == "ย.7") && !station {
+            let wide = |w: f64| a.edges.iter().any(|e| matches!(e, Edge::Road { width, .. } if *width >= w));
+            prop_assert_eq!(d.building_type, t);
+            if t == BuildingType::Condo && (zone.code == "ย.7") && !station {
                 // the size gate opens only with 30 m of frontage on a 30 m road
-                let wide = a.edges.iter().any(|e| matches!(e, Edge::Road { width, .. } if *width >= 30.0));
-                if !wide { prop_assert!(gfa <= 10_000.0 + 1e-6); }
+                if !wide(30.0) { prop_assert!(gfa <= 10_000.0 + 1e-6); }
             }
-            prop_assert!(d.open_space + 1e-6 >= (zone.osr * gfa).max(0.3 * a.plot.area));
+            if t == BuildingType::Office {
+                // office limits by zone (Comprehensive Plan 2556 cl.14(13), 16(10), 17(10))
+                let road = if zone.code == "ย.10" { 12.0 } else { 16.0 };
+                let free = if zone.code == "ย.7" { 1_000.0 } else { 10_000.0 };
+                if zone.code == "ย.7" { prop_assert!(gfa <= 10_000.0 + 1e-6); }
+                if !station && !wide(road) { prop_assert!(gfa <= free + 1e-6, "office {} in {}", gfa, zone.code); }
+                prop_assert_eq!(d.estimates.units, 0);
+            }
+            let share = if t == BuildingType::Office { 0.1 } else { 0.3 };
+            prop_assert!(d.open_space + 1e-6 >= (zone.osr * gfa).max(share * a.plot.area));
 
-            // floors stack without gaps at 3.0 or 4.5 m
+            // floors stack without gaps at 3.0 (office 4.0) or 4.5 m
+            let typical = if t == BuildingType::Office { 4.0 } else { 3.0 };
             let mut z = 0.0;
             for f in &d.floors {
                 prop_assert!((f.z0 - z).abs() < 1e-9);
                 let h = f.z1 - f.z0;
-                prop_assert!((h - 3.0).abs() < 1e-9 || (h - 4.5).abs() < 1e-9);
+                prop_assert!((h - typical).abs() < 1e-9 || (h - 4.5).abs() < 1e-9);
                 z = f.z1;
             }
             prop_assert!((d.height - z).abs() < 1e-9);

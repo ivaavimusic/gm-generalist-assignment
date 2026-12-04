@@ -28,6 +28,9 @@ pub(crate) struct Input {
     /// Designs ignore it and always follow every rule.
     #[serde(default)]
     disabled_rules: Vec<EnvelopeRule>,
+    /// what the building is for; condo when left out, so older inputs read as before
+    #[serde(default)]
+    building_type: BuildingType,
 }
 
 #[derive(Serialize)]
@@ -55,6 +58,9 @@ pub(crate) struct Output<'a> {
     plot: &'a Plot,
     edges: &'a [Edge],
     zone: &'a Zone,
+    building_type: BuildingType,
+    /// what the zone allows for the building type on this plot
+    use_limit: engine::checks::UseLimit,
     highrise: &'a HighriseAccess,
     warnings: &'a [Warning],
     envelopes: Vec<EnvelopeOut<'a>>,
@@ -89,12 +95,12 @@ pub(crate) fn prepare_input(inp: Input) -> Result<(Input, LocalFrame, Analysis),
     let plot: Vec<Pt> = inp.plot.iter().map(|p| frame.to_local(*p)).collect();
     let bounds: Option<Vec<Pt>> = inp.bounds.as_ref().map(|b| b.iter().map(|p| frame.to_local(*p)).collect());
     let site = SiteInput { plot, edges: inp.edges.clone(), zone: inp.zone.clone() };
-    let a = analyse_with(&site, bounds.as_deref(), &RuleSet::without(&inp.disabled_rules)).map_err(|e| serde_json::json!({ "ok": false, "error": e }).to_string())?;
+    let a = analyse_full(&site, bounds.as_deref(), &RuleSet::without(&inp.disabled_rules), inp.building_type).map_err(|e| serde_json::json!({ "ok": false, "error": e }).to_string())?;
     Ok((inp, frame, a))
 }
 
 /// The analysis reply (`analyse_json`'s output) for a finished analysis.
-pub(crate) fn output(frame: LocalFrame, a: &Analysis) -> Output<'_> {
+pub(crate) fn output(frame: LocalFrame, a: &Analysis, near_station: bool) -> Output<'_> {
     let envelopes = a
         .envelopes
         .iter()
@@ -116,15 +122,26 @@ pub(crate) fn output(frame: LocalFrame, a: &Analysis) -> Output<'_> {
             }
         })
         .collect();
-    Output { ok: true, frame, plot: &a.plot, edges: &a.edges, zone: &a.zone, highrise: &a.highrise, warnings: &a.warnings, envelopes }
+    Output {
+        ok: true,
+        frame,
+        plot: &a.plot,
+        edges: &a.edges,
+        zone: &a.zone,
+        building_type: a.building_type,
+        use_limit: engine::checks::use_limit(a, near_station),
+        highrise: &a.highrise,
+        warnings: &a.warnings,
+        envelopes,
+    }
 }
 
 fn run(input: &str) -> String {
-    let (_, frame, a) = match prepare(input) {
+    let (inp, frame, a) = match prepare(input) {
         Ok(v) => v,
         Err(e) => return e,
     };
-    serde_json::to_string(&output(frame, &a)).unwrap_or_else(|e| err("internal", &e.to_string()))
+    serde_json::to_string(&output(frame, &a, inp.near_station)).unwrap_or_else(|e| err("internal", &e.to_string()))
 }
 
 #[derive(Serialize)]
@@ -153,7 +170,8 @@ fn run_designs(input: &str) -> String {
 }
 
 /// Generate the three designs with their checklists. Same input as `analyse_json`, plus
-/// `entry_edge` (input order) and `near_station`. Slower than `analyse_json` (tens of ms):
+/// `entry_edge` (input order) and `near_station`; `building_type` (condo or office, default
+/// condo) is read by both. Slower than `analyse_json` (tens of ms):
 /// call it when a drag ends, not on every pointer move.
 #[wasm_bindgen]
 pub fn designs_json(input: &str) -> String {
@@ -210,5 +228,29 @@ mod tests {
             assert!((sum - d["gfa"].as_f64().unwrap()).abs() < 0.01);
         }
         assert!(s.len() < 200_000, "designs JSON is {} bytes", s.len());
+    }
+
+    #[test]
+    fn building_type_in_json() {
+        let site = r#""plot":[[100.5850,13.7300],[100.58537,13.7300],[100.58537,13.73027],[100.5850,13.73027]],
+            "edges":[{"kind":"road","road":1,"width":24},{"kind":"neighbour"},{"kind":"neighbour"},{"kind":"neighbour"}],
+            "zone":{"code":"ย.9","far":7,"osr":0.045}"#;
+        let with = |t: &str| format!("{{{site}{t}}}");
+        // left out: condo, and the same output as asking for a condo
+        assert_eq!(run_designs(&with("")), run_designs(&with(r#","building_type":"condo""#)));
+        let office: serde_json::Value = serde_json::from_str(&run_designs(&with(r#","building_type":"office""#))).unwrap();
+        let d = &office["designs"][0];
+        assert_eq!(d["building_type"], "office");
+        assert_eq!(d["estimates"]["units"], 0);
+        assert!(d["checks"].as_array().unwrap().iter().any(|c| c["id"] == "Z-USE"));
+        assert!(d["floors"].as_array().unwrap().iter().any(|f| f["use"] == "office"));
+        // the analysis reports the type and the zone's limit for it
+        let a: serde_json::Value = serde_json::from_str(&run(&with(r#","building_type":"office""#))).unwrap();
+        assert_eq!(a["building_type"], "office");
+        assert_eq!(a["use_limit"]["modelled"], true);
+        let c: serde_json::Value = serde_json::from_str(&run(&with(""))).unwrap();
+        assert_eq!(c["building_type"], "condo");
+        // here the zone open space (4.5% of 8,400 m²) governs both types, so never more for an office
+        assert!(a["envelopes"][0]["min_open_space"].as_f64().unwrap() <= c["envelopes"][0]["min_open_space"].as_f64().unwrap());
     }
 }

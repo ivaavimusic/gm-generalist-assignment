@@ -2,15 +2,32 @@
 
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
 import { PanelChevron, PanelHeader, usePanelOpen } from "@/components/panels";
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveAnalysisContext, usePlot } from "@/components/draw";
-import type { Design, DesignResult } from "@/lib/engine";
-import { checksText, checkValues, designRows, far, floorsText, m, m2, sortedChecks, STRATEGIES, STRATEGY_LETTER, STRATEGY_NAME } from "./design-data";
+import type { BuildingType, Design, DesignResult } from "@/lib/engine";
+import {
+  BUILDING_TYPES,
+  checksText,
+  checkValues,
+  designRows,
+  far,
+  floorsText,
+  m,
+  m2,
+  officeCapped,
+  sortedChecks,
+  STRATEGIES,
+  STRATEGY_LETTER,
+  STRATEGY_NAME,
+  TYPE_NAME,
+} from "./design-data";
 import { DesignFigure, figureBox, type FigureBox } from "./design-figure";
 import { useDesigns } from "./designs-context";
 
@@ -35,6 +52,7 @@ function DesignCard({ d, selected, onPick, fig }: { d: DesignResult; selected: b
           <span className="design-card-line">
             {m2(d.gfa)}, FAR {far(d.far)}
           </span>
+          {officeCapped(d) && <span className="design-card-line">Office limit for this zone</span>}
           <span className="design-card-checks" data-fail={d.failed > 0 || undefined}>
             {checksText(d)}
           </span>
@@ -85,7 +103,7 @@ function Checklist({ d }: { d: Design }) {
 
 /** The three generated designs as a carousel; the picked one shows its numbers and checklist. */
 export function DesignsPanel() {
-  const { ring } = usePlot();
+  const { ring, buildingType, setBuildingType } = usePlot();
   const { input } = useLiveAnalysisContext();
   const far = input?.zone.far ?? 0;
   const { result, busy, failed, selected, select, design } = useDesigns();
@@ -137,8 +155,8 @@ export function DesignsPanel() {
           {open
             ? "Three ways to build on this plot"
             : design?.status === "fit"
-              ? `${STRATEGY_LETTER[design.strategy]} ${STRATEGY_NAME[design.strategy]} · ${m(design.height)}`
-              : `${list.length} designs, open to pick one`}
+              ? `${TYPE_NAME[buildingType]} · ${STRATEGY_LETTER[design.strategy]} ${STRATEGY_NAME[design.strategy]} · ${m(design.height)}`
+              : `${TYPE_NAME[buildingType]} · ${list.length} designs, open to pick one`}
         </CardDescription>
         <CardAction className="flex items-center gap-1">
           <span className="designs-busy mono" aria-live="polite">
@@ -148,6 +166,15 @@ export function DesignsPanel() {
         </CardAction>
       </PanelHeader>
       <CollapsibleContent render={<CardContent className="flex flex-col gap-3" />}>
+        <Tabs value={buildingType} onValueChange={(v) => setBuildingType(v as BuildingType)}>
+          <TabsList aria-label="Building type">
+            {BUILDING_TYPES.map((t) => (
+              <TabsTrigger key={t} value={t}>
+                {TYPE_NAME[t]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         {failed && !result && <p className="text-sm text-destructive">Designs could not be worked out</p>}
         {!result && !failed && <p className="text-sm text-muted-foreground">Working out designs</p>}
         {list.length > 0 && (
@@ -169,7 +196,10 @@ export function DesignsPanel() {
               {designRows(design, far).map((r) => (
                 <div key={r.label} className="rules-row">
                   <dt>{r.label}</dt>
-                  <dd className="rules-value">{r.value}</dd>
+                  <dd className="rules-value">
+                    {r.estimated && <Badge variant="outline">Estimated</Badge>}
+                    {r.value}
+                  </dd>
                   {r.note && <dd className="rules-note">{r.note}</dd>}
                 </div>
               ))}

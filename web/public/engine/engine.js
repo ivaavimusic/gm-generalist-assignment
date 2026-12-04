@@ -24,7 +24,8 @@ export function analyse_json(input) {
 
 /**
  * Generate the three designs with their checklists. Same input as `analyse_json`, plus
- * `entry_edge` (input order) and `near_station`. Slower than `analyse_json` (tens of ms):
+ * `entry_edge` (input order) and `near_station`; `building_type` (condo or office, default
+ * condo) is read by both. Slower than `analyse_json` (tens of ms):
  * call it when a drag ends, not on every pointer move.
  * @param {string} input
  * @returns {string}

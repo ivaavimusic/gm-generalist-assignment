@@ -241,6 +241,37 @@ PRD R3 and R7: switch a rule off and the 3D allowed space recomputes live withou
 **Known limits.**
 - Corner cut shows whenever two road edges meet; the engine also needs both roads 3 m wide and the corner under 135 degrees, so on some corners the switch changes nothing.
 - `Envelope::max_height` can report the low side of an H-04 step when overlay rounding puts the top vertex on the step line (seen with a road setback off on a narrow-road corner). Unchanged here because designs use it; the toggle tests and the no-limit ceiling use `full_top` instead.
+## 12. Building type (`crates/engine/src/rules.rs`, `checks.rs`, `designs.rs`, `web/src/components/designs`)
+
+PRD R1: the input includes a building type. Two types: Condo (the default, everything before this was a condo) and Office.
+
+- **Engine.** `BuildingType { Condo, Office }` (serde `"condo"`, `"office"`, default condo). `analyse_as(input, bounds, type)` puts it on the `Analysis`; `analyse` is `analyse_as(.., Condo)`. Designs and checks read it from the analysis. In JSON it is `building_type` on the `analyse_json` and `designs_json` input and on the `live_json` input, echoed in `input.building_type`; left out it is condo, so old JSON reads as before.
+- **What changes for an office.**
+
+| | Condo | Office | Source |
+|---|---|---|---|
+| Floor to floor | 3.0 m | 4.0 m (Estimated) | Condo stated assumption; office 3.00 m clear (Reg 55 cl.22) plus about 1 m of slab and services, our assumption |
+| Upper floor use | residential | office | |
+| Open space floor | 30% of the plot | 10% of the plot | Reg 55 cl.33, BMA 2544 cl.52, Reg 33 cl.6 |
+| Units | 75% net, 35 m² each | none | |
+| Parking | 1 per unit of 60 m² or more, 1 per 120 m² for large buildings, the higher | 1 per 60 m² from 300 m², or 1 per 120 m² for large buildings, the higher | BMA 2544 cl.83(6), 84(6), 84(16) |
+| Podium parking levels sized for | 1 car per 120 m² of the cap | 1 car per 60 m² | |
+| Zone use check | Z-GATE, ย.5 to ย.7 over 10,000 m² needs a 30 m road or a station | Z-USE, ย.7 over 1,000 m² needs a 16 m road or a station and is never over 10,000 m²; ย.9 over 10,000 m² needs a 16 m road or a station; ย.10 the same with 12 m | City plan 2556 cl.12 to 14, 14(13), 16(10), 17(10), 36 |
+| Other zones | as before | designs do not fit, "Office rules for this zone are not in the tool yet" | |
+| EIA flag | 80 units or 4,000 m² | 10,000 m² (Estimated) | ONEP; office threshold is our assumption |
+
+  The allowed space (setbacks, height planes, classes) is the same for both. The zone use limit caps the floor area the designs aim for (like the condo gate) and is also checked, so a design never passes silently over it. `checks::use_limit(analysis, near_station)` gives the limit; it is on every design (`use_limit`) and in the analysis output.
+- **New fields.** Design: `building_type`, `eia_estimated`, `use_limit`; `estimates.office_area`, `estimates.parking_by_use`. Analysis: `building_type`, `use_limit`. Floor use `"office"`. Unfit code `use_not_modelled`. Podium designs whose podium alone takes the whole cap now say "The podium uses all the floor area allowed, so no tower fits above it" (seen with the 1,000 m² ย.7 office limit).
+- **UI.** A shadcn Tabs at the top of the Designs panel, Condo and Office, same as the rules panel's class tabs. The type lives in `usePlot().buildingType` (kept across plots, not an undo step) and goes into the live call, so the rules panel (open space, an "Office use" row) and the designs both update on the click. Numbers list: an office has no Units row, the Floors row says "4 m floor to floor" with an Estimated tag, parking says "1 car per 60 m²", a new "Environment report" row (Estimated for offices). A card whose floor area the zone's office rule caps carries "Office limit for this zone". The folded panel reads "Office · A Full block · 96.0 m" or "Office · 3 designs, open to pick one".
+
+**Tests.** `crates/engine/tests/building_type.rs` (7): condo output is byte for byte what origin/main gave for nine condo plots (fingerprint of the designs JSON with the new fields removed); a missing type is condo and gives the same JSON; office floors are 4 m, parking 1 per 60 m² and higher than the condo's, no units, 10% open space check, Z-USE present and Z-GATE absent; ย.9 office capped at 10,000 m² on a 12 m road, not near a station or on 24 m; ย.10 opens at 12 m; ย.7 office on a soi stops at 1,000 m² (podium says why) and on Thonglor at 10,000 m²; an office in an unread zone does not fit. `designs_props.rs` now draws condo or office at random and checks the office limits, the type's open space and floor heights from the geometry. `engine-wasm`: type in and out of `designs_json`, `analyse_json` and `live_json`.
+
+**Checked in the browser** (port 3637, own browse instance): Rectangle on the Thonglor test spot (Ekkamai, ย.10-8). Condo A 60 m, 20 floors, 9,600 m², about 194 units, 80 cars, EIA needed. Office A 96 m, 24 floors, 9,600 m², no units, about 160 cars, 12 of 12 checks with Z-USE, the rules panel shows "Office use · any size". Plot moved to a soi in ย.7-16: office designs stop at 1,000 m² (8 to 12 m), each card says "Office limit for this zone", Z-USE "Office over 1,000 m² needs a 16 m road or a station within 500 m"; switching back to Condo gives 21 m and 5,712 m² with the 30% open space check. Tabs fit at 390 px.
+
+**Known limits.**
+- Station distance is not known in the browser (`near_station` false), so the "or a station within 500 m" half of each zone rule never opens there.
+- Office open space at ground level only. BMA 2544 cl.52(6) and (7) ask non-residential buildings over 2 storeys or 8 m for a 12 m wide space to the road and side space; not modelled (garbled text, medium confidence).
+- Floor area for the zone's office limit is the gross floor area (the plan says "พื้นที่ประกอบการ", business floor area); counting parking in it is the safe side.
 
 ## Audits
 

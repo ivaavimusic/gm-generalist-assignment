@@ -57,13 +57,15 @@ pub fn class_for(height: f64, gfa: f64) -> HeightClass {
     if height >= HIGH_RISE_HEIGHT || gfa >= EXTRA_LARGE_GFA { HeightClass::High } else { HeightClass::for_height(height) }
 }
 
+/// Zone number of a residential zone code ("ย.9" or "ย.9-19" gives 9).
+fn residential_zone(code: &str) -> Option<u32> {
+    code.strip_prefix("ย.").and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next()).and_then(|d| d.parse::<u32>().ok())
+}
+
 /// Zones ย.5 to ย.7 allow a residential building over 10,000 m2 only on a 30 m road or within
 /// 500 m of a station (Comprehensive Plan 2556 cl.12 to 14, frontage per cl.36).
 pub fn zone_has_size_gate(code: &str) -> bool {
-    code.strip_prefix("ย.")
-        .and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next())
-        .and_then(|d| d.parse::<u32>().ok())
-        .is_some_and(|n| (5..=7).contains(&n))
+    residential_zone(code).is_some_and(|n| (5..=7).contains(&n))
 }
 pub const SIZE_GATE_GFA: f64 = 10_000.0;
 pub const SIZE_GATE_ROAD: f64 = 30.0;
@@ -72,6 +74,97 @@ pub const SIZE_GATE_FRONTAGE: f64 = 30.0;
 /// The size gate is met by the plot: 30 m of frontage on a road of 30 m or more, or a station.
 pub fn size_gate_open(a: &Analysis, near_station: bool) -> bool {
     near_station || best_frontage(&a.plot.ring, &a.edges, SIZE_GATE_ROAD).is_some_and(|f| f.1 >= SIZE_GATE_FRONTAGE)
+}
+
+/// A zone's limit on offices (Comprehensive Plan 2556, read in the Gazette text): offices over
+/// `free` m2 are banned unless the plot is on a road of `road` m or more (with a plot side of that
+/// length, cl.36) or within 500 m of a station, and then only up to `gated` m2.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OfficeGate {
+    pub free: f64,
+    pub gated: f64,
+    pub road: f64,
+    pub source: &'static str,
+}
+
+/// Office limits of the zones in the demo area. `None`: not read for this zone (not modelled).
+/// ย.7 cl.14(13): over 1,000 m2 banned, except up to 10,000 m2 on a 16 m road or near a station.
+/// ย.9 cl.16(10): over 10,000 m2 needs a 16 m road or a station. ย.10 cl.17(10): 12 m road.
+pub fn office_gate(code: &str) -> Option<OfficeGate> {
+    match residential_zone(code)? {
+        7 => Some(OfficeGate { free: 1_000.0, gated: 10_000.0, road: 16.0, source: "Comprehensive Plan 2556 cl.14(13), cl.36" }),
+        9 => Some(OfficeGate { free: 10_000.0, gated: f64::INFINITY, road: 16.0, source: "Comprehensive Plan 2556 cl.16(10), cl.36" }),
+        10 => Some(OfficeGate { free: 10_000.0, gated: f64::INFINITY, road: 12.0, source: "Comprehensive Plan 2556 cl.17(10), cl.36" }),
+        _ => None,
+    }
+}
+
+/// What the zone allows for the building type on this plot.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct UseLimit {
+    pub building_type: BuildingType,
+    /// false when the zone's rule for this type was not read (office outside ย.7, ย.9, ย.10):
+    /// the designs then say so instead of passing
+    pub modelled: bool,
+    /// floor area allowed without the road or station condition (`None`: no limit)
+    pub free_up_to: Option<f64>,
+    /// floor area allowed once the condition is met (`None`: no limit)
+    pub gated_up_to: Option<f64>,
+    /// road right of way, and plot side along it, that meets the condition (m)
+    pub road: f64,
+    /// the plot meets the condition (road, or a station within 500 m)
+    pub open: bool,
+    /// most floor area the zone allows this type on this plot (`None`: no limit)
+    pub max_gfa: Option<f64>,
+    pub source: &'static str,
+}
+
+fn finite(v: f64) -> Option<f64> {
+    v.is_finite().then_some(v)
+}
+
+/// The zone's limit for the analysis' building type.
+pub fn use_limit(a: &Analysis, near_station: bool) -> UseLimit {
+    let t = a.building_type;
+    let (free, gated, road, source) = match t {
+        BuildingType::Condo if zone_has_size_gate(&a.zone.code) => (SIZE_GATE_GFA, f64::INFINITY, SIZE_GATE_ROAD, "Comprehensive Plan 2556 cl.12 to 14, cl.36"),
+        BuildingType::Condo => (f64::INFINITY, f64::INFINITY, 0.0, "Comprehensive Plan 2556"),
+        BuildingType::Office => match office_gate(&a.zone.code) {
+            Some(g) => (g.free, g.gated, g.road, g.source),
+            None => {
+                return UseLimit {
+                    building_type: t,
+                    modelled: false,
+                    free_up_to: None,
+                    gated_up_to: None,
+                    road: 0.0,
+                    open: false,
+                    max_gfa: None,
+                    source: "Comprehensive Plan 2556",
+                };
+            }
+        },
+    };
+    let open = if t == BuildingType::Condo {
+        free.is_finite() && size_gate_open(a, near_station)
+    } else {
+        near_station || best_frontage(&a.plot.ring, &a.edges, road).is_some_and(|f| f.1 >= road)
+    };
+    let max = if open { gated } else { free };
+    UseLimit { building_type: t, modelled: true, free_up_to: finite(free), gated_up_to: finite(gated), road, open, max_gfa: finite(max), source }
+}
+
+/// 10000 as "10,000".
+fn thousands(v: f64) -> String {
+    let s = (v.round() as i64).to_string();
+    let mut out = String::new();
+    for (i, ch) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
 }
 
 /// Setbacks of a class, per CCW edge (from the envelope when it exists, else from the rules).
@@ -180,30 +273,41 @@ pub fn checklist(a: &Analysis, f: &Facts, slice: &dyn Fn(&Envelope, f64) -> Mult
         }
     }
 
-    // condo size gate in ย.5 to ย.7
-    if zone_has_size_gate(&a.zone.code) {
-        let open = size_gate_open(a, f.near_station);
-        let mut c = check(
-            "Z-GATE",
-            "Over 10,000 m² needs a 30 m road or a station within 500 m",
-            f.gfa,
-            SIZE_GATE_GFA,
-            Bound::AtMost,
-            "m²",
-            "Comprehensive Plan 2556 cl.12 to 14, cl.36",
-        );
-        if open {
-            c.pass = true;
+    // what the zone allows for this use: the condo size gate in ย.5 to ย.7, office limits
+    let lim = use_limit(a, f.near_station);
+    match a.building_type {
+        BuildingType::Condo if lim.free_up_to.is_some() => {
+            let mut c = check("Z-GATE", "Over 10,000 m² needs a 30 m road or a station within 500 m", f.gfa, SIZE_GATE_GFA, Bound::AtMost, "m²", lim.source);
+            if lim.open {
+                c.pass = true;
+            }
+            out.push(c);
         }
-        out.push(c);
+        BuildingType::Condo => {}
+        BuildingType::Office => {
+            let free = lim.free_up_to.unwrap_or(f64::INFINITY);
+            let label = match lim.gated_up_to {
+                Some(g) if lim.open => format!("Office up to {} m² in this zone", thousands(g)),
+                _ => format!("Office over {} m² needs a {} m road or a station within 500 m", thousands(free), lim.road),
+            };
+            let limit = if lim.open { lim.gated_up_to.unwrap_or(free) } else { free };
+            let mut c = check("Z-USE", label, f.gfa, limit, Bound::AtMost, "m²", lim.source);
+            if lim.open && lim.gated_up_to.is_none() {
+                c.pass = true;
+            }
+            out.push(c);
+        }
     }
 
-    // open space: zoning OSR (share of floor area) and the building-law 30% of the plot
+    // open space: zoning OSR (share of floor area) and the building-law share of the plot (30%
+    // residential, 10% other buildings)
     let osr = a.zone.osr;
     out.push(check("OSR", "Open space for the zone", f.open_space, osr * f.gfa, Bound::AtLeast, "m²", "Comprehensive Plan 2556"));
     let (os_id, os_src) = if class == HeightClass::High { ("O-03", "Reg 33 cl.6") } else { ("O-01", "Reg 55 cl.33, BMA 2544 cl.52") };
-    out.push(check(os_id, "Open space at least 30% of the plot", f.open_space, RESIDENTIAL_OPEN_SPACE * plot_area, Bound::AtLeast, "m²", os_src));
-    let need_open = (osr * f.gfa).max(RESIDENTIAL_OPEN_SPACE * plot_area);
+    let floor_share = a.building_type.open_space_floor();
+    let os_label = format!("Open space at least {}% of the plot", (floor_share * 100.0).round());
+    out.push(check(os_id, os_label, f.open_space, floor_share * plot_area, Bound::AtLeast, "m²", os_src));
+    let need_open = (osr * f.gfa).max(floor_share * plot_area);
     out.push(check("PERM", "Room for the permeable half of the open space", f.open_space, PERMEABLE_SHARE * need_open, Bound::AtLeast, "m²", "Comprehensive Plan 2556"));
 
     // height: road planes and the class cap

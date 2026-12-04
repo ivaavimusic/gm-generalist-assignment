@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Edge, LonLat, Zone } from "@/lib/engine";
+import type { BuildingType, Edge, LonLat, Zone } from "@/lib/engine";
 
 /**
  * The one plot the user is working on, and what the user set by hand. What lies beyond each edge
@@ -20,6 +20,9 @@ export type PlotState = {
 };
 
 type PlotContextValue = PlotState & {
+  /** what the building is for; kept across plots and outside undo (it is a choice, not a plot edit) */
+  buildingType: BuildingType;
+  setBuildingType: (t: BuildingType) => void;
   setRing: (ring: LonLat[] | null) => void;
   /** set edges by hand (null hands an edge back to the data) */
   setOverrides: (update: (prev: (Edge | null)[]) => (Edge | null)[]) => void;
@@ -39,6 +42,7 @@ export function PlotProvider({ children }: { children: ReactNode }) {
   const [overrides, setOverridesState] = useState<(Edge | null)[]>([]);
   const [zoneOverride, setZone] = useState<Zone | null>(null);
   const [entry, setEntry] = useState<number | null>(null);
+  const [buildingType, setBuildingType] = useState<BuildingType>("condo");
   // stable setter: the drawing tool keeps it for its whole life
   const setRing = useCallback((r: LonLat[] | null) => {
     setRingState(r);
@@ -53,8 +57,8 @@ export function PlotProvider({ children }: { children: ReactNode }) {
     setEntry(null);
   }, []);
   const value = useMemo<PlotContextValue>(
-    () => ({ ring, overrides, zoneOverride, entry, setRing, setOverrides, setZone, setEntry, resetEdits }),
-    [ring, overrides, zoneOverride, entry, setRing, setOverrides, resetEdits],
+    () => ({ ring, overrides, zoneOverride, entry, buildingType, setRing, setOverrides, setZone, setEntry, setBuildingType, resetEdits }),
+    [ring, overrides, zoneOverride, entry, buildingType, setRing, setOverrides, resetEdits],
   );
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") (window as unknown as { __gmRing: unknown }).__gmRing = ring;
