@@ -11,6 +11,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useLiveAnalysisContext, usePlot } from "@/components/draw";
 import type { Design, DesignResult } from "@/lib/engine";
 import { checksText, checkValues, designRows, far, floorsText, m, m2, sortedChecks, STRATEGIES, STRATEGY_LETTER, STRATEGY_NAME } from "./design-data";
+import { DesignFigure } from "./design-figure";
 import { useDesigns } from "./designs-context";
 
 // sideways trackpad swipes scroll the cards (up and down still scrolls the panel)
@@ -25,6 +26,7 @@ function DesignCard({ d, selected, onPick }: { d: DesignResult; selected: boolea
       </span>
       {d.status === "fit" ? (
         <>
+          <DesignFigure d={d} />
           <span className="design-card-line">
             {m(d.height)}, {floorsText(d.floors.length)}
           </span>

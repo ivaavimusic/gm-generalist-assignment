@@ -396,6 +396,12 @@
 .design-card:hover { background: var(--muted); }
 .design-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .design-card[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--foreground); }
+/* the small isometric figure on a design card: tops light, walls in two shades, from the theme */
+.design-figure { display: block; width: 100%; height: 72px; margin: 4px 0 6px; }
+.design-figure polygon { stroke: var(--foreground); stroke-opacity: 0.55; stroke-width: 0.75; stroke-linejoin: round; }
+.design-figure [data-tone="top"] { fill: var(--card); }
+.design-figure [data-tone="left"] { fill: color-mix(in oklab, var(--foreground) 10%, var(--card)); }
+.design-figure [data-tone="right"] { fill: color-mix(in oklab, var(--foreground) 22%, var(--card)); }
 .design-card-name { display: flex; align-items: baseline; gap: 6px; font-size: 0.875rem; font-weight: 500; line-height: 1.25; margin-bottom: 2px; }
 .design-card-name .mono { color: var(--muted-foreground); }
 .design-card-line { font-size: 0.75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; line-height: 1.35; }
