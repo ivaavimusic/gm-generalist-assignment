@@ -14,11 +14,11 @@ Clock: started 2026-12-04 16:04 IST, deadline 2026-12-06 16:04 IST. Submit by 15
 | 1 | Engine crate: plot validation, per-edge setbacks, envelope, caps, with tests (port spike after re-running it) | done (28 tests, properties pass on 5,000 random plots, 0.19 ms per analysis) |
 | 2 | wasm build + Web Worker bridge in Next.js, live on Cloudflare | done (138 KB gz, live at /engine-check) |
 | 3 | Map: top-down MapLibre with BMA buildings in 3D, faded edges | done, live |
-| 4 | Drawing: pen, presets, vertex edit, validation warnings | done, live |
-| 5 | Road detection from BMA roads, road popover with rules, entry dialog for corner plots | detection and zone lookup done (crates/site, 36 tests); wiring into the browser and UI next |
-| 6 | Rules panel with numbers and sources | todo |
-| 7 | Envelope in 3D with rule toggles | in progress (agent, branch feat/scene) |
-| 8 | Designs A, B, C + checklists + design carousel | engine side in progress (agent, branch feat/designs); carousel todo |
+| 4 | Drawing: pen, presets, vertex edit, validation warnings | done, live (left rail, Figma-like frame: scale, rotate, corner edit, exact size, delete) |
+| 5 | Road detection from BMA roads, road popover with rules, entry dialog for corner plots | detection and zone lookup done (crates/site); browser wiring, road popover, entry choice in progress (agent, feat/roads) |
+| 6 | Rules panel with numbers and sources | done, live (right panel, per class, short notes and sources) |
+| 7 | Envelope in 3D with rule toggles | 3D allowed space live for the chosen class; rule toggles todo |
+| 8 | Designs A, B, C + checklists + design carousel | engine designs merged (A, B, C, checklists); carousel and 3D massing in progress (agent, feat/carousel) |
 | 9 | Building type carousel (condo, then one more) | todo |
 | 10 | Trust: indicative note, estimated tags, zone-boundary warning, attribution | todo |
 | 11 | Level 2 detail on designs | todo |
@@ -28,7 +28,12 @@ Clock: started 2026-12-04 16:04 IST, deadline 2026-12-06 16:04 IST. Submit by 15
 | 15 | Stretch: street-level walk mode | stretch |
 
 ## Audits
+- 2026-12-04 designs and site audit by Codex: 9 findings (4 high), fixes in progress (agent, feat/auditfix)
 - 2026-12-04 engine audit by Codex: 7 findings, all fixed (`docs/audits/2026-12-04-engine-codex.md`)
+
+## Also done
+- Isometric default view with 3D or top toggle, Cmd or Ctrl drag tilt and rotate, trackpad rotate
+- Map loading screen and error state, arrival hint, always-visible Indicative only note, light and dark switch
 
 ## Blocked
 Nothing.
