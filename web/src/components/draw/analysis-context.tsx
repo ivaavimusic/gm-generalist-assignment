@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { createLiveSite, type EngineResult, type ResolvedInput, type SiteResult } from "@/lib/engine";
+import { DEMO_BBOX } from "@/components/map/config";
+import { createLiveSite, type EngineResult, type LonLat, type ResolvedInput, type SiteResult } from "@/lib/engine";
 import { DEFAULT_ZONE, usePlot } from "./plot-context";
 
 export type LiveAnalysis = {
@@ -22,6 +23,10 @@ const AnalysisContext = createContext<LiveAnalysis | null>(null);
  * the user set by hand and runs the engine, so the panels never see roads from one plot and
  * numbers from another.
  */
+// plots must stay inside the area our BMA extract covers (the camera may wander a little past it)
+const [W, S, E, N] = DEMO_BBOX;
+const DEMO_AREA: LonLat[] = [[W, S], [E, S], [E, N], [W, N]];
+
 export function AnalysisProvider({ children }: { children: ReactNode }) {
   const { ring, overrides, zoneOverride, entry } = usePlot();
   const [state, setState] = useState<LiveAnalysis>(EMPTY);
@@ -40,7 +45,7 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
   );
   useEffect(() => {
     if (!ring) return;
-    run({ plot: ring, overrides, zone: zoneOverride, fallback_zone: DEFAULT_ZONE, entry });
+    run({ plot: ring, overrides, zone: zoneOverride, fallback_zone: DEFAULT_ZONE, entry, bounds: DEMO_AREA });
   }, [ring, overrides, zoneOverride, entry, run]);
   const value = ring ? state : EMPTY;
   return <AnalysisContext.Provider value={value}>{children}</AnalysisContext.Provider>;
