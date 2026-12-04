@@ -5,7 +5,8 @@ export type LonLat = [number, number];
 export type Pt = [number, number];
 export type Multi = Pt[][][];
 
-export type Edge = { kind: "neighbour" } | { kind: "road"; road: number; width: number };
+/** `frontage`: metres of the edge that actually run along the road (one stretch); left out = the whole edge */
+export type Edge = { kind: "neighbour" } | { kind: "road"; road: number; width: number; frontage?: number };
 export type Zone = { code: string; far: number; osr: number };
 export type HeightClass = "low" | "mid" | "high";
 
