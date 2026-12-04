@@ -242,8 +242,24 @@
 @keyframes map-loading { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 
 /* always-visible indicative note, bottom left */
+/* bottom left: the terms note and the view controls hint, side by side */
+.map-foot { position: absolute; z-index: 2; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.map-foot > * { pointer-events: auto; }
+.map-hints {
+  display: flex; align-items: center; padding: 3px 10px 3px 4px; border-radius: 999px;
+  background: var(--card); color: var(--muted-foreground); font-size: 0.75rem; white-space: nowrap;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+.map-hints-pointer { display: inline-flex; align-items: center; gap: 6px; }
+.map-hints-sep { width: 1px; height: 12px; margin-inline: 4px; background: var(--border); }
+.map-hints-touch { display: none; padding-left: 6px; }
+@media (hover: none) and (pointer: coarse) {
+  .map-hints-pointer { display: none; }
+  .map-hints-touch { display: inline; }
+}
+@media (max-width: 639px) { .map-hints { display: none; } }
 .map-note {
-  position: absolute; z-index: 2; left: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px;
+  padding: 4px 10px; border-radius: 999px;
   background: var(--card); color: var(--muted-foreground); font-size: 0.75rem;
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
 }

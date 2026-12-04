@@ -32,9 +32,9 @@ const DesignsContext = createContext<DesignsState | null>(null);
 const keyOf = (i: DesignInput) => `${i.plot.map((p) => p.join(",")).join(";")}|${JSON.stringify(i.edges)}|${JSON.stringify(i.zone)}`;
 
 /**
- * Runs the three designs for the current plot, but only once the plot has settled: on pointer
- * release, or 150 ms after the last change when nothing is held (typed sizes, keys). Newest input
- * wins; the last result stays on screen while the next one is worked out.
+ * Runs the three designs for the current plot: live during a drag (one run at a time, newest shape
+ * wins), on pointer release, or 150 ms after the last change when nothing is held (typed sizes,
+ * keys). The last result stays on screen while the next one is worked out.
  */
 export function DesignsProvider({ children }: { children: ReactNode }) {
   const { ring } = usePlot();
@@ -135,10 +135,15 @@ export function DesignsProvider({ children }: { children: ReactNode }) {
     if (latest.current?.key === key) return; // same plot, nothing to do
     latest.current = { input, key };
     dirty.current = true;
-    if (held.current > 0) return; // wait for the release
+    if (held.current > 0) {
+      // during a drag: follow live (about 40 ms a run, one at a time, newest shape wins)
+      dirty.current = false;
+      start(latest.current);
+      return;
+    }
     // a change right after a release is the gesture's final outline: run at once
     schedule(performance.now() - releasedAt.current < 120 ? 0 : SETTLE_MS);
-  }, [input, key, schedule]);
+  }, [input, key, schedule, start]);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);

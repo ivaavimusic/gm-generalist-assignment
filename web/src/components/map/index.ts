@@ -3,3 +3,4 @@ export { MapProvider, useMap } from "./map-context";
 export { DEMO_BBOX, LAYER } from "./config";
 export type { BuildingProps } from "./decode-buildings";
 export { ViewToggle } from "./view-toggle";
+export { MapHints } from "./map-hints";

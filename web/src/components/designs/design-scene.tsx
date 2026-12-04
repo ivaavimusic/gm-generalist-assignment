@@ -14,12 +14,12 @@ const LINES: Partial<MeshStyle> = { roofOpacity: 0, wallOpacity: 0, highlightOpa
 
 /**
  * The allowed space and, when a design is picked, that design as a solid massing on the plot with
- * a line at every floor. While the plot is being changed the design hides (it was made for the
- * old outline) and the allowed space shows in full again.
+ * a line at every floor. During a drag the design follows live; the last one stays on screen until
+ * the next is ready, so it never blinks out.
  */
 export function DesignScene() {
-  const { result, fresh, design } = useDesigns();
-  const placed = fresh && result?.ok && design?.status === "fit" ? design : null;
+  const { result, design } = useDesigns();
+  const placed = result?.ok && design?.status === "fit" ? design : null;
   const frame = result?.ok ? result.frame : null;
   const lines = useMemo(() => (placed ? floorLines(placed) : null), [placed]);
   return (
