@@ -25,6 +25,8 @@ type PlotContextValue = PlotState & {
   setOverrides: (update: (prev: (Edge | null)[]) => (Edge | null)[]) => void;
   setZone: (zone: Zone | null) => void;
   setEntry: (edge: number | null) => void;
+  /** forget what the user set (a new plot, not an edit of this one) */
+  resetEdits: () => void;
 };
 
 const PlotContext = createContext<PlotContextValue | null>(null);
@@ -45,9 +47,14 @@ export function PlotProvider({ children }: { children: ReactNode }) {
     setEntry((prev) => (prev !== null && r && prev < r.length ? prev : null));
   }, []);
   const setOverrides = useCallback((update: (prev: (Edge | null)[]) => (Edge | null)[]) => setOverridesState(update), []);
+  const resetEdits = useCallback(() => {
+    setOverridesState((prev) => prev.map(() => null));
+    setZone(null);
+    setEntry(null);
+  }, []);
   const value = useMemo<PlotContextValue>(
-    () => ({ ring, overrides, zoneOverride, entry, setRing, setOverrides, setZone, setEntry }),
-    [ring, overrides, zoneOverride, entry, setRing, setOverrides],
+    () => ({ ring, overrides, zoneOverride, entry, setRing, setOverrides, setZone, setEntry, resetEdits }),
+    [ring, overrides, zoneOverride, entry, setRing, setOverrides, resetEdits],
   );
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") (window as unknown as { __gmRing: unknown }).__gmRing = ring;
