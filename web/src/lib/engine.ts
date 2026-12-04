@@ -142,8 +142,10 @@ export function createLiveAnalyser(
     busy = true;
     try {
       const r = await analyse(input);
-      // a newer input arrived while this ran: its result is stale, skip it
-      if (!queued) onResult(r);
+      // Always show it, even if a newer input is waiting: calls run one at a time, so results
+      // arrive in order and this one is newer than what is on screen. Skipping it froze the
+      // view during a continuous drag or rotate until the pointer stopped.
+      onResult(r);
     } catch (e) {
       onError?.(e);
     } finally {

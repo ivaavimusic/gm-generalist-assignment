@@ -245,7 +245,7 @@
 
 /* action bar above the selected plot (rotate, exact size, delete), positioned from the map in px */
 .plot-actions {
-  position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 48px));
+  position: absolute; z-index: 3; transform: translate(-50%, 48px);
   display: flex; align-items: center; gap: 2px; padding: 4px; white-space: nowrap;
   background: var(--card); color: var(--card-foreground); border-radius: var(--radius);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 8px 24px -12px rgb(0 0 0 / 0.25);

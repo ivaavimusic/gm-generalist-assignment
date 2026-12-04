@@ -41,21 +41,22 @@ function Field({ id, label, value, unit, onCommit }: { id: string; label: string
   );
 }
 
-/** Small bar that floats above the selected plot: rotate, exact width, depth and angle, and delete (the picked corner, or the plot). */
+/** Small bar that floats below the selected plot: rotate, exact width, depth and angle, and delete (the picked corner, or the plot). */
 export function PlotActions({ d, g }: { d: ReturnType<typeof usePlotDrawing>; g: ReturnType<typeof useTransformGestures> }) {
   const { map, ring, selected, angle, corner } = d;
   useMapTick(map);
 
   if (!map || !ring || !selected || d.mode !== "edit") return null;
 
-  // sit above the highest point of the frame, kept on screen
+  // sit below the lowest point of the frame (the allowed space grows upward, so above would cover it),
+  // kept on screen
   const box = boxOf(ring, angle);
   const tips = [-1, 1].flatMap((i) => [-1, 1].map((j) => map.project(fromUV(box, [(i * box.w) / 2, (j * box.h) / 2]))));
   const centre = map.project(box.centre);
   const size = map.getContainer().getBoundingClientRect();
   const half = Math.min(190, size.width / 2);
   const left = Math.min(Math.max(centre.x, half), size.width - half);
-  const top = Math.max(Math.min(...tips.map((p) => p.y)), 104);
+  const top = Math.min(Math.max(...tips.map((p) => p.y)), size.height - 96);
 
   const deg = shownAngle(angle);
   const turn = (by: number) => d.setOutline(rotateRing(ring, by, box.centre), angle - (by * Math.PI) / 180);
