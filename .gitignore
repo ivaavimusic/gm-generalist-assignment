@@ -5,3 +5,10 @@ node_modules
 .env*
 !.env.example
 .dev.vars
+
+# BMA data: no stated licence, keep out of git until decided
+research/bma/
+
+# local tool state and large research samples
+.omx/
+research/data-samples/

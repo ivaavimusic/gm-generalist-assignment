@@ -1,0 +1,57 @@
+{
+  "source": "Bangkok Metropolitan Administration (BMA), Department of City Planning and Urban Development, public ArcGIS server cpudgiapp.bangkok.go.th",
+  "layers": {
+    "zones": "GI_Platform/BMAGI_Planing/MapServer/1",
+    "roads_pwd": "ROAD/ROAD_BMA/MapServer/0",
+    "roads_district": "ROAD/ROAD_BMA/MapServer/1",
+    "roads_other": "ROAD/ROAD_BMA/MapServer/2",
+    "buildings": "HID/BUILDING_2569/MapServer/0"
+  },
+  "fields_kept": {
+    "zones": [
+      "LUP_ZONE",
+      "LUP_SUBZON",
+      "LUP_FAR",
+      "LUP_OSR",
+      "LUP_COLOUR"
+    ],
+    "roads_pwd": [
+      "ROAD_NAME",
+      "ROAD_WIDTH",
+      "SURFACE_WIDTH",
+      "ROAD_LANE"
+    ],
+    "roads_district": [
+      "ROAD_NAME",
+      "ROAD_WIDTH",
+      "SURFACE_WIDTH",
+      "ROAD_LANE"
+    ],
+    "roads_other": [
+      "ROAD_NAME",
+      "ROAD_WIDTH",
+      "SURFACE_WIDTH",
+      "ROAD_LANE"
+    ],
+    "buildings": [
+      "BL_HEIGHT",
+      "BL_NSTOREY",
+      "BL_TYPE"
+    ]
+  },
+  "bbox_lonlat": [
+    100.572,
+    13.726,
+    100.596,
+    13.748
+  ],
+  "retrieved": "2026-12-04",
+  "counts": {
+    "zones": 9,
+    "roads_pwd": 14,
+    "roads_district": 126,
+    "roads_other": 1,
+    "buildings": 14712
+  },
+  "licence": "None stated by the BMA. Used with attribution for an indicative, non-commercial tool. See DATA-NOTICE.md."
+}
