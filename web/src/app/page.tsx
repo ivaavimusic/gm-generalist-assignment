@@ -1,14 +1,13 @@
-import { Button } from "@/components/ui/button";
+import { BaseMap, MapProvider } from "@/components/map";
 
 export default function Home() {
   return (
-    <div className="frame">
-      <main className="panel flex flex-1 flex-col justify-between">
-        <span className="mono text-muted-foreground">General Machines</span>
-        <h1 className="serif text-4xl sm:text-6xl">Blank, ready to build.</h1>
-        <div>
-          <Button>Start</Button>
-        </div>
+    <div className="frame h-svh">
+      <main className="panel map-panel">
+        <h1 className="sr-only">Thonglor and Ekkamai, Bangkok</h1>
+        <MapProvider>
+          <BaseMap />
+        </MapProvider>
       </main>
     </div>
   );

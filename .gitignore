@@ -15,3 +15,6 @@ research/data-samples/
 
 # transcripts: contain personal details, publish only at submission (founder decides)
 transcripts/
+
+# agent screenshots
+.shots/

@@ -44,6 +44,17 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 - Layout (founder decision, 2026-12-04): the grey frame with its thin border and rounded white panels runs to the screen edges. No side hatch pattern, no side gutter.
 - Deploy: `cd web && npm run deploy`. It deletes `.next` and `.open-next` first, because a cached build once shipped old CSS.
 
+## 4. Map (`web/src/components/map`, `scripts/compact_bma.py`)
+
+- Home page is a full-size MapLibre GL JS map of Thonglor and Ekkamai in one white panel inside the grey frame. Starts top-down (pitch 0) on the demo area; the camera cannot leave the area plus about 450 m. Drag with the right mouse button or two fingers to tilt and turn; the compass button resets.
+- **Layers** (ids are stable, later features can rely on them): `bma-buildings` (fill-extrusion, height from `h` in metres, `est = 1` when the height was missing and 9 m is used), `bma-roads` (thin centrelines, properties `name` and `width` = right-of-way in metres, feature id = index), `bma-zones` (dashed outlines, properties `zone`, `subzone`, `far`, `osr`), `bma-zones-label` (one label per zone). Sources have the same ids as their layers.
+- **Base map**: OpenFreeMap Positron (no key), recoloured to greys in `base-style.ts`; dark mode inverts the greys in place. Attribution shows OpenFreeMap, OpenMapTiles, OpenStreetMap and the BMA.
+- **Edges** fade and blur (`.map-stage` rules in `globals.css`): a mask on the canvas plus a blurred overlay at the edges. Controls and attribution sit above it.
+- **Using the map from another feature**: wrap in `<MapProvider>` (the home page does) and call `useMap()` from `@/components/map`. It returns `null` until the map has loaded with the BMA layers, then the MapLibre `Map`. Add sources, layers or a custom 3D layer to it; theme changes recolour in place and do not remove them. `DEMO_BBOX` and `LAYER` are exported too. In development the map is also on `window.__gmMap`.
+- **Data**: `python3 -I scripts/compact_bma.py` regenerates `buildings.bin.json` (900 KB, 350 KB gzipped), `roads.min.geojson` (155 KB, 32 KB gzipped) and `zones.min.geojson` (44 KB) from the original BMA files, which are kept. Format notes are in the script header; the decoder is `decode-buildings.ts`.
+- **Speed**: MapLibre is a separate chunk loaded after first paint. Rotating at pitch 60 over all 14,712 buildings ran at 60 fps (worst frame 19 ms) at 1440 x 900 and 390 x 844 on an M4 laptop in Chromium.
+- **Not yet**: no drawing tools, no road popover, no theme toggle on the page (it follows the system setting).
+
 ## Audits
 
 | Date | Scope | Auditor | Result |
