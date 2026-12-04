@@ -95,6 +95,10 @@
   --gutter: 0px;
   --frame: 100%;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* 3D layer: allowed space and designs on the map (read by components/scene) */
+  --scene-ink: #0a0a0a;
+  --scene-solid: #fafafa;
+  --scene-accent: #2f6bff;
 }
 
 .dark {
@@ -131,6 +135,9 @@
   --sidebar-border: #222222;
   --sidebar-ring: #7d7d7d;
   --line: #1b1b1b;
+  --scene-ink: #f2f2f2;
+  --scene-solid: #3a3a3a;
+  --scene-accent: #7fa2ff;
 }
 
 @layer base {
@@ -196,7 +203,7 @@
 
 /* left tool rail over the map: icons only, labels slide out on hover or keyboard focus (like Canva) */
 .tool-rail {
-  position: absolute; z-index: 3; left: 12px; top: 12px;
+  position: absolute; z-index: 3; left: 12px; top: 50%; transform: translateY(-50%);
   display: flex; flex-direction: column; gap: 2px; padding: 6px;
   width: 48px; overflow: hidden;
   background: var(--card); color: var(--card-foreground);

@@ -96,6 +96,19 @@ Turns a drawn plot (longitude and latitude) into the engine's inputs from the of
 - Width is the right of way of the matched record; road widening lines (planned widths) are not modelled.
 - Confidence is a heuristic (coverage x angle fit x offset fit), not a probability.
 - Only the ย.1 to ย.10 Regulation values are known for the source-conflict check.
+## 7. 3D layer (`web/src/components/scene`)
+
+- **What it does.** Draws engine meshes (the allowed space now, designs later) in 3D in their true place among the BMA buildings, hidden correctly behind taller buildings. One MapLibre custom layer, `gm-scene`, with one Three.js renderer on the map's own WebGL context (`renderingMode: "3d"`, shared depth). Three.js (0.187.0, about 133 KB gzipped) is loaded with a dynamic import only when the first mesh is shown.
+- **Using it** (inside `<MapProvider>`, nothing appears in the DOM):
+  - `<EnvelopeLayer analysis visibleClass highlight? style? showPlot? />`. `analysis` is the engine result (pass a new one on every pointer move). `visibleClass` is `"low" | "mid" | "high"`, an array of them, or `null`. `highlight` is `"roof" | "walls" | "steps" | { triangles }`, for all classes or per class (`{ high: "steps" }`). `style` overrides per class (for example a fainter ghost of another class). `showPlot` (default true) draws the plot outline and its road edges as MapLibre lines.
+  - `<MeshLayer frame mesh visible? look? highlight? style? />` for any engine-style mesh: `positions` in local metres (x east, y north, z up) around `frame`, `indices`, `top_indices` (the first part is the roof, 0 if none). `look` is `"volume"` (translucent fill and crisp edges, the allowed space) or `"solid"` (opaque, for designs). Designs can use one `MeshLayer` per part (floors, core, glass), each with its own `style.color`.
+  - `<PlotOutlineLayer analysis visible? />` on its own; layer ids in `PLOT_LAYER`.
+- **Placement.** The frame origin goes through `MercatorCoordinate.fromLngLat`; x and y use the frame's metres per degree, z uses `meterInMercatorCoordinateUnits()`. MapLibre's matrix times the origin matrix is multiplied in float64 on the CPU, so the GPU only sees metres near the plot.
+- **Live updates.** Each mesh keeps its `BufferGeometry` and typed arrays; an update copies the new numbers in, reorders the triangles into roof, walls and highlighted groups, recomputes the outline and crease edges, and asks the map for one repaint. Buffers grow by doubling, so a drag does not allocate GPU memory. Everything is freed on unmount.
+- **Look.** Translucent fill (roof a little stronger than walls), flat shading from screen derivatives so triangle winding does not matter, 1 px edges. Colours come from `--scene-ink`, `--scene-solid` and `--scene-accent` in `globals.css` and follow light and dark mode.
+- **Check page.** `/scene-check`: a 40 x 50 m plot on Thonglor (24 m road) and a 40 x 110 m corner plot with a 6 m soi, tabs for the class, a "Height steps" highlight, a "Plot check" kerb drawn by the 3D layer over the MapLibre outline, and a "Live test" that changes the plot depth every frame through `createLiveAnalyser`.
+- **Speed.** Live test in Chromium on an M4 laptop at 1440 x 900, dev build: 60 fps, worst frame 17 ms, 60 engine results drawn a second.
+- **Not yet.** No shadows. Edges are 1 px WebGL lines (no thick lines). The mesh is not pickable (no hover or click on faces). Only the mercator projection is supported (the map does not use globe).
 
 ## Audits
 
