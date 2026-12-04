@@ -10,7 +10,7 @@ const PALETTE = {
     road: "#a8a8a8", zone: "#8a8a8a", label: "#6e6e6e", halo: "#ffffff",
   },
   dark: {
-    low: "#232323", high: "#3c3c3c", est: "#1a1a1a",
+    low: "#2a2a2a", high: "#4a4a4a", est: "#202020",
     road: "#4f4f4f", zone: "#7d7d7d", label: "#9a9a9a", halo: "#0c0c0c",
   },
 } as const;
