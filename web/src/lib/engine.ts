@@ -64,7 +64,98 @@ export type Analysis = {
 
 export type EngineResult = Analysis | { ok: false; error: PlotError };
 
-type Pending = { resolve: (r: { result: EngineResult; ms: number }) => void; reject: (e: unknown) => void };
+// ---------- designs (designs_json) ----------
+
+export type DesignInput = SiteInput & {
+  /** input edge index the entry is on (corner plots); default the widest road */
+  entry_edge?: number;
+  /** within 500 m of a mass-transit station (opens the ย.5 to ย.7 size gate) */
+  near_station?: boolean;
+};
+
+export type Strategy = "full_block" | "slender_tower" | "podium_tower";
+export type FloorUse = "lobby" | "parking" | "residential";
+
+export type Floor = {
+  z0: number;
+  z1: number;
+  use: FloorUse;
+  /** m², rounded to 0.01; gfa is the sum of these */
+  area: number;
+  /** floor plate in local metres, rounded to the millimetre */
+  outline: Multi;
+};
+
+export type Check = {
+  /** rule id from research/02 (FAR, OSR, PERM, ENV and Z-GATE are ours) */
+  id: string;
+  label: string;
+  value: number;
+  limit: number;
+  bound: "at_most" | "under" | "at_least";
+  unit: string;
+  pass: boolean;
+  source: string;
+  /** plot edge (CCW, as in Analysis.edges) for setback checks */
+  edge?: number;
+};
+
+export type Design = {
+  status: "fit";
+  strategy: Strategy;
+  /** class whose rules the finished design falls under */
+  class: HeightClass;
+  /** class whose allowed space it was generated in */
+  generated_in: HeightClass;
+  /** CCW edge the front faces */
+  entry_edge: number;
+  floors: Floor[];
+  height: number;
+  gfa: number;
+  far: number;
+  gfa_cap: number;
+  gfa_cap_exclusive: boolean;
+  ground_footprint: number;
+  open_space: number;
+  open_space_share: number;
+  min_open_space: number;
+  permeable_needed: number;
+  /** estimates from stated assumptions (net to gross 75%, average unit 35 m²) */
+  estimates: {
+    units: number;
+    residential_area: number;
+    parking: number;
+    parking_by_units: number;
+    parking_by_area: number;
+    parking_capacity: number;
+  };
+  large_building: boolean;
+  extra_large: boolean;
+  eia_required: boolean;
+  stopped_by: "floor_area_cap" | "height_limit" | "class_height" | "floor_limit";
+  checks: Check[];
+  passed: number;
+  failed: number;
+  /** extruded floor slabs; the first top_indices indices are roofs */
+  mesh: Mesh;
+};
+
+export type UnfitDesign = {
+  status: "unfit";
+  strategy: Strategy;
+  reason: {
+    code: "no_buildable_area" | "plate_too_small" | "no_rectangle" | "height_limit" | "no_room_for_tower" | "tower_too_small";
+    message: string;
+  };
+};
+
+export type DesignResult = Design | UnfitDesign;
+
+export type DesignsResult =
+  | { ok: true; frame: Analysis["frame"]; entry_edge: number; designs: DesignResult[] }
+  | { ok: false; error: PlotError };
+
+type Pending = { resolve: (r: { result: unknown; ms: number }) => void; reject: (e: unknown) => void };
 
 let worker: Worker | null = null;
 let nextId = 1;
@@ -118,14 +209,23 @@ export function engineReady(): Promise<string> {
   return readyPromise!;
 }
 
-/** Run one analysis. */
-export function analyse(input: SiteInput): Promise<{ result: EngineResult; ms: number }> {
+function call<T>(op: "analyse" | "designs", input: SiteInput): Promise<{ result: T; ms: number }> {
   const w = getWorker();
   const id = nextId++;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
-    w.postMessage({ id, input });
+    pending.set(id, { resolve: (r) => resolve(r as { result: T; ms: number }), reject });
+    w.postMessage({ id, input, op });
   });
+}
+
+/** Run one analysis. */
+export function analyse(input: SiteInput): Promise<{ result: EngineResult; ms: number }> {
+  return call<EngineResult>("analyse", input);
+}
+
+/** Generate the three designs with checklists. Tens of ms: call when a drag ends. */
+export function designs(input: DesignInput): Promise<{ result: DesignsResult; ms: number }> {
+  return call<DesignsResult>("designs", input);
 }
 
 /**

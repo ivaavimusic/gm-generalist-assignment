@@ -23,6 +23,32 @@ export function analyse_json(input) {
 }
 
 /**
+ * Generate the three designs with their checklists. Same input as `analyse_json`, plus
+ * `entry_edge` (input order) and `near_station`. Slower than `analyse_json` (tens of ms):
+ * call it when a drag ends, not on every pointer move.
+ * @param {string} input
+ * @returns {string}
+ */
+export function designs_json(input) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.designs_json(retptr, ptr0, len0);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        deferred2_0 = r0;
+        deferred2_1 = r1;
+        return getStringFromWasm0(r0, r1);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+        wasm.__wbindgen_export3(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * @returns {string}
  */
 export function engine_version() {

@@ -13,6 +13,12 @@ struct Input {
     /// demo area outline as [lon, lat], optional
     #[serde(default)]
     bounds: Option<Vec<[f64; 2]>>,
+    /// designs only: input edge index the entry is on (default the widest road)
+    #[serde(default)]
+    entry_edge: Option<usize>,
+    /// designs only: plot within 500 m of a mass-transit station
+    #[serde(default)]
+    near_station: bool,
 }
 
 #[derive(Serialize)]
@@ -49,13 +55,11 @@ fn err(code: &str, message: &str) -> String {
     serde_json::json!({ "ok": false, "error": { "code": code, "message": message } }).to_string()
 }
 
-fn run(input: &str) -> String {
-    let inp: Input = match serde_json::from_str(input) {
-        Ok(v) => v,
-        Err(e) => return err("bad_input", &e.to_string()),
-    };
+/// Parse the input and run the analysis. Err is the JSON error reply.
+fn prepare(input: &str) -> Result<(Input, LocalFrame, Analysis), String> {
+    let inp: Input = serde_json::from_str(input).map_err(|e| err("bad_input", &e.to_string()))?;
     if inp.plot.is_empty() {
-        return err("too_few_corners", "no corners");
+        return Err(err("too_few_corners", "no corners"));
     }
     let n = inp.plot.len() as f64;
     let lon0 = inp.plot.iter().map(|p| p[0]).sum::<f64>() / n;
@@ -63,10 +67,15 @@ fn run(input: &str) -> String {
     let frame = LocalFrame::new(lon0, lat0);
     let plot: Vec<Pt> = inp.plot.iter().map(|p| frame.to_local(*p)).collect();
     let bounds: Option<Vec<Pt>> = inp.bounds.as_ref().map(|b| b.iter().map(|p| frame.to_local(*p)).collect());
-    let site = SiteInput { plot, edges: inp.edges, zone: inp.zone };
-    let a = match analyse(&site, bounds.as_deref()) {
-        Ok(a) => a,
-        Err(e) => return serde_json::json!({ "ok": false, "error": e }).to_string(),
+    let site = SiteInput { plot, edges: inp.edges.clone(), zone: inp.zone.clone() };
+    let a = analyse(&site, bounds.as_deref()).map_err(|e| serde_json::json!({ "ok": false, "error": e }).to_string())?;
+    Ok((inp, frame, a))
+}
+
+fn run(input: &str) -> String {
+    let (_, frame, a) = match prepare(input) {
+        Ok(v) => v,
+        Err(e) => return e,
     };
     let envelopes = a
         .envelopes
@@ -91,6 +100,39 @@ fn run(input: &str) -> String {
         .collect();
     let out = Output { ok: true, frame, plot: &a.plot, edges: &a.edges, zone: &a.zone, highrise: &a.highrise, warnings: &a.warnings, envelopes };
     serde_json::to_string(&out).unwrap_or_else(|e| err("internal", &e.to_string()))
+}
+
+#[derive(Serialize)]
+struct DesignsOut<'a> {
+    ok: bool,
+    frame: LocalFrame,
+    /// CCW edge the designs face (`edges` in the analysis are CCW too)
+    entry_edge: usize,
+    designs: &'a [DesignResult],
+}
+
+fn run_designs(input: &str) -> String {
+    let (inp, frame, a) = match prepare(input) {
+        Ok(v) => v,
+        Err(e) => return e,
+    };
+    // the entry edge comes in input order; the engine works on the CCW ring
+    let entry_edge = inp.entry_edge.and_then(|e| a.plot.edge_src.iter().position(|&s| s == e));
+    let out = designs(&a, &DesignOptions { entry_edge, near_station: inp.near_station });
+    let entry = out.iter().find_map(|d| match d {
+        DesignResult::Fit(d) => Some(d.entry_edge),
+        DesignResult::Unfit { .. } => None,
+    });
+    let res = DesignsOut { ok: true, frame, entry_edge: entry.unwrap_or_else(|| engine::designs::default_entry(&a)), designs: &out };
+    serde_json::to_string(&res).unwrap_or_else(|e| err("internal", &e.to_string()))
+}
+
+/// Generate the three designs with their checklists. Same input as `analyse_json`, plus
+/// `entry_edge` (input order) and `near_station`. Slower than `analyse_json` (tens of ms):
+/// call it when a drag ends, not on every pointer move.
+#[wasm_bindgen]
+pub fn designs_json(input: &str) -> String {
+    run_designs(input)
 }
 
 /// Analyse a site. Input and output are JSON strings; see `web/src/lib/engine.ts` for the types.
@@ -119,5 +161,29 @@ mod tests {
         let bad: serde_json::Value = serde_json::from_str(&run(r#"{"plot":[[0,0],[1,1]],"edges":[],"zone":{"code":"x","far":1,"osr":0}}"#)).unwrap();
         assert_eq!(bad["ok"], false);
         assert_eq!(bad["error"]["code"], "too_few_corners");
+    }
+
+    #[test]
+    fn designs_round_trip() {
+        // the same plot drawn clockwise, entry on input edge 0 (the road)
+        let input = r#"{"plot":[[100.5850,13.73027],[100.58537,13.73027],[100.58537,13.7300],[100.5850,13.7300]],
+            "edges":[{"kind":"neighbour"},{"kind":"neighbour"},{"kind":"road","road":1,"width":24},{"kind":"neighbour"}],
+            "zone":{"code":"ย.9","far":7,"osr":0.045},"entry_edge":2}"#;
+        let s = run_designs(input);
+        let out: serde_json::Value = serde_json::from_str(&s).unwrap();
+        assert_eq!(out["ok"], true, "{out}");
+        let ds = out["designs"].as_array().unwrap();
+        assert_eq!(ds.len(), 3);
+        // input edge 2 is the road; in the CCW ring that is the edge whose source is 2
+        let entry = out["entry_edge"].as_u64().unwrap() as usize;
+        let a = prepare(input).unwrap().2;
+        assert_eq!(a.plot.edge_src[entry], 2);
+        for d in ds {
+            assert_eq!(d["status"], "fit", "{d}");
+            assert_eq!(d["failed"], 0);
+            let sum: f64 = d["floors"].as_array().unwrap().iter().map(|f| f["area"].as_f64().unwrap()).sum();
+            assert!((sum - d["gfa"].as_f64().unwrap()).abs() < 0.01);
+        }
+        assert!(s.len() < 200_000, "designs JSON is {} bytes", s.len());
     }
 }
