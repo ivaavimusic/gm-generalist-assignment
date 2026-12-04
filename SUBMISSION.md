@@ -8,9 +8,9 @@ Must be viewable by anyone with the link. The seven parts come from section 5 of
 4. Raw AI session transcripts, starting with the session I began in: <links>
 5. 
 6. 
-7. Resume: <public link>
+7. Resume: https://ivaavi.xyz/resume/Avi_Gaba_Resume.pdf
 
 ## Form fields for submit_application
 full_name, email (same as start), access_key (shown once, save it), phone with country code, current_city,
 bangalore_hybrid (Yes / Yes, would relocate / No), linkedin_url, github_url, doc_url, live_url,
-repo_url (must be PUBLIC at submit time), resume_url. Optional: x_handle, portfolio_url, project_links, note.
+repo_url (must be PUBLIC at submit time), resume_url (https://ivaavi.xyz/resume/Avi_Gaba_Resume.pdf, checked live, public). Optional: x_handle, portfolio_url, project_links, note.
