@@ -5,15 +5,20 @@
 //! Coordinates are local metres (see [`LocalFrame`]). Rule ids refer to research/02 and research/01.
 
 pub mod caps;
+pub mod checks;
+pub mod designs;
 pub mod envelope;
 pub mod frame;
 pub mod geom;
+pub mod massing;
 pub mod mesh;
 pub mod rules;
 pub mod setback;
 pub mod validate;
 
 pub use caps::{Caps, Zone};
+pub use checks::{Bound, Check};
+pub use designs::{Design, DesignOptions, DesignResult, Floor, FloorUse, Stop, Strategy, Unfit, design_mesh, designs};
 pub use envelope::{Beyond, Envelope, Limit, LimitSource};
 pub use frame::LocalFrame;
 pub use geom::*;
@@ -122,7 +127,7 @@ fn road_groups(edges: &[Edge]) -> Vec<RoadGroup> {
 
 /// Longest continuous frontage on one road where every edge is at least `min_width` wide.
 /// Returns (road, length, narrowest width in that run).
-fn best_frontage(ring: &[Pt], edges: &[Edge], min_width: f64) -> Option<(u32, f64, f64)> {
+pub(crate) fn best_frontage(ring: &[Pt], edges: &[Edge], min_width: f64) -> Option<(u32, f64, f64)> {
     let n = ring.len();
     let qual = |i: usize| match edges[i] {
         Edge::Road { road, width } if width >= min_width => Some((road, width)),
