@@ -8,7 +8,7 @@ import { designs, type DesignInput, type DesignResult, type DesignsResult, type 
 /** Quiet time after the last plot change before designs run, when no pointer is held. */
 const SETTLE_MS = 150;
 
-type Run = { input: DesignInput; key: unknown[] };
+type Run = { input: DesignInput; key: string };
 
 export type DesignsState = {
   /** last designs result, kept on screen while a newer one is worked out */
@@ -28,7 +28,8 @@ export type DesignsState = {
 
 const DesignsContext = createContext<DesignsState | null>(null);
 
-const sameKey = (a: unknown[] | null, b: unknown[]) => !!a && a.length === b.length && a.every((v, i) => v === b[i]);
+/** By value: the drawing tool often writes the same outline twice (its own echo of a change). */
+const keyOf = (i: DesignInput) => `${i.plot.map((p) => p.join(",")).join(";")}|${JSON.stringify(i.edges)}|${JSON.stringify(i.zone)}`;
 
 /**
  * Runs the three designs for the current plot, but only once the plot has settled: on pointer
@@ -38,7 +39,7 @@ const sameKey = (a: unknown[] | null, b: unknown[]) => !!a && a.length === b.len
 export function DesignsProvider({ children }: { children: ReactNode }) {
   const { ring, edges, zone } = usePlot();
   const { setHeightClass } = useView();
-  const [state, setState] = useState<{ result: DesignsResult | null; key: unknown[] | null; ms: number | null; failed: boolean }>({
+  const [state, setState] = useState<{ result: DesignsResult | null; key: string | null; ms: number | null; failed: boolean }>({
     result: null,
     key: null,
     ms: null,
@@ -113,20 +114,26 @@ export function DesignsProvider({ children }: { children: ReactNode }) {
     };
   }, [schedule]);
 
+  const input = useMemo<DesignInput | null>(
+    () => (ring ? { plot: ring, edges: edges.map((e) => e ?? { kind: "neighbour" }), zone } : null),
+    [ring, edges, zone],
+  );
+  const key = useMemo(() => (input ? keyOf(input) : null), [input]);
+
   useEffect(() => {
-    if (!ring) {
+    if (!input || !key) {
       latest.current = null;
       dirty.current = false;
       if (timer.current) clearTimeout(timer.current);
       return;
     }
-    const input: DesignInput = { plot: ring, edges: edges.map((e) => e ?? { kind: "neighbour" }), zone };
-    latest.current = { input, key: [ring, edges, zone] };
+    if (latest.current?.key === key) return; // same plot, nothing to do
+    latest.current = { input, key };
     dirty.current = true;
     if (held.current > 0) return; // wait for the release
     // a change right after a release is the gesture's final outline: run at once
     schedule(performance.now() - releasedAt.current < 120 ? 0 : SETTLE_MS);
-  }, [ring, edges, zone, schedule]);
+  }, [input, key, schedule]);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
@@ -135,12 +142,13 @@ export function DesignsProvider({ children }: { children: ReactNode }) {
   // dev only: time from release to designs on screen
   useEffect(() => {
     if (process.env.NODE_ENV === "production" || !state.result) return;
-    const w = window as unknown as { __gmDesigns?: { releaseToShownMs: number; engineMs: number | null }[] };
+    const w = window as unknown as { __gmDesigns?: { releaseToShownMs: number; engineMs: number | null }[]; __gmDesignsResult?: unknown };
+    w.__gmDesignsResult = state.result;
     w.__gmDesigns ??= [];
     w.__gmDesigns.push({ releaseToShownMs: performance.now() - releasedAt.current, engineMs: state.ms });
   }, [state.result, state.ms]);
 
-  const fresh = !!ring && sameKey(state.key, [ring, edges, zone]);
+  const fresh = !!key && state.key === key;
   const result = ring ? state.result : null;
   const design = (selected && result?.ok && result.designs.find((d) => d.strategy === selected)) || null;
 

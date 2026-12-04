@@ -19,7 +19,8 @@ export const floorsText = (n: number) => `${n} ${n === 1 ? "floor" : "floors"}`;
 export const checksText = (d: Design) => `${d.passed} of ${d.passed + d.failed} checks`;
 
 /** One number with its unit, at the precision people read it in. */
-function value(v: number, unit: string) {
+function value(raw: number, unit: string) {
+  const v = Math.abs(raw) < 0.005 ? 0 : raw; // no "-0"
   if (unit === "") return num(v, 2);
   if (unit === "m²") return `${num(Math.round(v))} m²`;
   if (unit === "%") return `${num(v, 0)}%`;

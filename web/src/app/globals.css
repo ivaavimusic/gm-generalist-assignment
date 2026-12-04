@@ -362,6 +362,8 @@
 .design-chevron { transition: transform 160ms var(--ease); }
 .design-chevron[data-open] { transform: rotate(180deg); }
 .design-checks { padding-top: 8px; }
+.design-checks :is(.rules-note, .rules-source) { grid-column: 1 / -1; }
+.design-checks .rules-source { text-align: left; white-space: normal; }
 .design-check-value { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .design-check-value svg { width: 14px; height: 14px; color: var(--muted-foreground); }
 .design-checks .rules-row[data-fail] :is(dt, .design-check-value, .design-check-value svg) { color: var(--destructive); }
