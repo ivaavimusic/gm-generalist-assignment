@@ -41,7 +41,7 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 ## 3. Web app shell (`web/`)
 
 - Next.js 16.4.5 on Cloudflare Workers through OpenNext. shadcn components only, looks set by tokens in `web/src/app/globals.css`.
-- Layout is full-bleed (founder decision, 2026-12-04): no side hatch pattern, no gutter, panels run to the screen edges.
+- Layout (founder decision, 2026-12-04): the grey frame with its thin border and rounded white panels runs to the screen edges. No side hatch pattern, no side gutter.
 - Deploy: `cd web && npm run deploy`. It deletes `.next` and `.open-next` first, because a cached build once shipped old CSS.
 
 ## Audits

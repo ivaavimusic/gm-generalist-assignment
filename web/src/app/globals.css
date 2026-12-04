@@ -89,7 +89,7 @@
   --line: #f1f1f1;
   --seam: 6px;
   --pad: clamp(20px, 4.4vw, 64px);
-  /* full bleed: the page runs to the screen edges, no side gutter */
+  /* the frame runs to the screen edges: no side gutter, no hatch pattern */
   --gutter: 0px;
   --frame: 100%;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -142,14 +142,14 @@
   ::selection { background: var(--foreground); color: var(--background); }
 }
 
-/* frame and panels: full-width column; panels meet the screen edges, a thin seam only between panels */
+/* frame and panels: a full-width grey frame (thin border to the screen edges) holding white rounded panels */
 @layer components {
   .frame {
     width: var(--frame); margin: 0 auto; min-height: 100svh;
-    background: var(--line); padding: 0;
+    background: var(--line); padding: var(--seam);
     display: flex; flex-direction: column; gap: var(--seam);
   }
-  .panel { background: var(--background); border-radius: 0; padding: var(--pad); }
+  .panel { background: var(--background); border-radius: var(--radius); padding: var(--pad); }
   .mono { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.02em; text-transform: uppercase; font-weight: 450; }
   .serif { font-family: var(--font-serif); letter-spacing: -0.01em; }
 }
