@@ -14,7 +14,7 @@ pub mod setback;
 pub mod validate;
 
 pub use caps::{Caps, Zone};
-pub use envelope::{Envelope, Limit, LimitSource};
+pub use envelope::{Beyond, Envelope, Limit, LimitSource};
 pub use frame::LocalFrame;
 pub use geom::*;
 pub use mesh::{Mesh, envelope_mesh};
@@ -99,28 +99,66 @@ impl Analysis {
 
 struct RoadGroup {
     road: u32,
+    /// widest edge of the road (used to decide which road is the wider one)
     width: f64,
     edges: Vec<usize>,
-    frontage: f64,
 }
 
-fn road_groups(ring: &[Pt], edges: &[Edge]) -> Vec<RoadGroup> {
-    let n = ring.len();
+fn road_groups(edges: &[Edge]) -> Vec<RoadGroup> {
     let mut groups: Vec<RoadGroup> = vec![];
     for (i, e) in edges.iter().enumerate() {
         if let Edge::Road { road, width } = *e {
-            let l = len(sub(ring[(i + 1) % n], ring[i]));
             match groups.iter_mut().find(|g| g.road == road) {
                 Some(g) => {
                     g.width = g.width.max(width);
                     g.edges.push(i);
-                    g.frontage += l;
                 }
-                None => groups.push(RoadGroup { road, width, edges: vec![i], frontage: l }),
+                None => groups.push(RoadGroup { road, width, edges: vec![i] }),
             }
         }
     }
     groups
+}
+
+/// Longest continuous frontage on one road where every edge is at least `min_width` wide.
+/// Returns (road, length, narrowest width in that run).
+fn best_frontage(ring: &[Pt], edges: &[Edge], min_width: f64) -> Option<(u32, f64, f64)> {
+    let n = ring.len();
+    let qual = |i: usize| match edges[i] {
+        Edge::Road { road, width } if width >= min_width => Some((road, width)),
+        _ => None,
+    };
+    let elen = |i: usize| len(sub(ring[(i + 1) % n], ring[i]));
+    let continues = |i: usize| match (qual(i), qual((i + n - 1) % n)) {
+        (Some((r, _)), Some((q, _))) => r == q,
+        _ => false,
+    };
+    let Some(start) = (0..n).find(|&i| !continues(i)) else {
+        // the whole boundary is one qualifying road
+        let (road, _) = qual(0)?;
+        let w = (0..n).filter_map(|i| qual(i).map(|q| q.1)).fold(f64::INFINITY, f64::min);
+        return Some((road, (0..n).map(elen).sum(), w));
+    };
+    let mut best: Option<(u32, f64, f64)> = None;
+    let mut cur: Option<(u32, f64, f64)> = None;
+    for k in 0..n {
+        let i = (start + k) % n;
+        match qual(i) {
+            Some((road, w)) => {
+                cur = match cur {
+                    Some((r, l, mw)) if r == road && continues(i) => Some((r, l + elen(i), mw.min(w))),
+                    _ => Some((road, elen(i), w)),
+                };
+            }
+            None => cur = None,
+        }
+        if let Some(c) = cur
+            && best.is_none_or(|b| c.1 > b.1)
+        {
+            best = Some(c);
+        }
+    }
+    best
 }
 
 fn seg_seg_dist(a: Pt, b: Pt, c: Pt, d: Pt) -> f64 {
@@ -130,37 +168,60 @@ fn seg_seg_dist(a: Pt, b: Pt, c: Pt, d: Pt) -> f64 {
     seg_dist(a, c, d).min(seg_dist(b, c, d)).min(seg_dist(c, a, b)).min(seg_dist(d, a, b))
 }
 
-/// Road height planes (H-02). Where roads of unequal width meet at a corner or lie within 60 m of
-/// each other, the wider road may be used (H-03, H-04); that plane is higher everywhere the
-/// narrower road would have been the nearest, so the narrower road's planes are dropped. Roads
-/// that are not superseded all apply and the lowest governs (conservative, see DECISIONS.md).
-fn road_limits(ring: &[Pt], groups: &[RoadGroup]) -> Vec<Limit> {
+fn inward_normal(a: Pt, b: Pt) -> Pt {
+    let l = len(sub(b, a));
+    [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
+}
+
+/// Road height planes (H-02), one per road edge, using that edge's own width.
+/// Where a narrower road meets a wider one at a corner or lies within 60 m of it, the wider road
+/// may be used (H-03, H-04), but only for 60 m along the narrower road: the narrower road's
+/// planes are switched off within 60 m of the wider road and apply again beyond it. The wider
+/// plane is the higher one wherever the narrower road is the nearest, so this is exact there.
+/// Roads not covered by that rule all apply and the lowest governs (conservative, see DECISIONS.md).
+fn road_limits(ring: &[Pt], edges: &[Edge], groups: &[RoadGroup]) -> Vec<Limit> {
     let n = ring.len();
     let edge = |i: usize| (ring[i], ring[(i + 1) % n]);
-    let near = |g: &RoadGroup, h: &RoadGroup| {
-        g.edges.iter().any(|&i| {
-            h.edges.iter().any(|&j| {
+    let gap = |g: &RoadGroup, h: &RoadGroup| -> (f64, usize) {
+        let mut best = (f64::INFINITY, h.edges[0]);
+        for &i in &g.edges {
+            for &j in &h.edges {
                 let ((a, b), (c, d)) = (edge(i), edge(j));
-                seg_seg_dist(a, b, c, d) <= WIDER_ROAD_RANGE
-            })
-        })
+                let dd = seg_seg_dist(a, b, c, d);
+                if dd < best.0 {
+                    best = (dd, j);
+                }
+            }
+        }
+        best
     };
     let mut out = vec![];
     for g in groups {
-        let superseded = groups.iter().any(|h| h.width > g.width + 1e-9 && near(g, h));
-        if superseded {
-            continue;
-        }
+        // the widest wider road within range, and its edge nearest to this road
+        let wider = groups
+            .iter()
+            .filter(|h| h.width > g.width + 1e-9)
+            .filter_map(|h| {
+                let (d, j) = gap(g, h);
+                (d <= WIDER_ROAD_RANGE).then_some((h.width, j))
+            })
+            .max_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
+        let beyond = wider.map(|(_, j)| {
+            let (a, b) = edge(j);
+            let nh = inward_normal(a, b);
+            Beyond { n: nh, c: WIDER_ROAD_RANGE + dot(nh, a) }
+        });
         for &i in &g.edges {
+            let width = edges[i].road_width().unwrap_or(g.width);
             let (a, b) = edge(i);
-            let l = len(sub(b, a));
-            let nrm = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+            let nrm = inward_normal(a, b);
             let k = HEIGHT_PLANE_RATIO;
             out.push(Limit {
-                c0: k * (g.width - dot(a, nrm)),
+                c0: k * (width - dot(a, nrm)),
                 g: [k * nrm[0], k * nrm[1]],
-                floor: k * g.width,
-                source: LimitSource::Road { road: g.road, width: g.width },
+                floor: k * width,
+                beyond,
+                source: LimitSource::Road { road: g.road, width },
             });
         }
     }
@@ -175,26 +236,22 @@ pub fn analyse(input: &SiteInput, bounds: Option<&[Pt]>) -> Result<Analysis, Plo
         return Err(PlotError::EdgeCountMismatch { corners: n, edges: input.edges.len() });
     }
     let edges: Vec<Edge> = plot.edge_src.iter().map(|&s| input.edges[s]).collect();
-    let groups = road_groups(&plot.ring, &edges);
+    let groups = road_groups(&edges);
     let mut warnings = vec![];
     if groups.is_empty() {
         warnings.push(Warning::NoRoadEdge);
     }
 
-    let best = groups
-        .iter()
-        .filter(|g| g.frontage >= HIGHRISE_FRONTAGE)
-        .max_by(|a, b| a.width.partial_cmp(&b.width).unwrap())
-        .or_else(|| groups.iter().max_by(|a, b| a.width.partial_cmp(&b.width).unwrap()));
-    let highrise = match best {
-        Some(g) => HighriseAccess {
-            allowed: g.frontage >= HIGHRISE_FRONTAGE && g.width >= HIGHRISE_ROAD,
-            road: Some(g.road),
-            frontage: g.frontage,
-            width: g.width,
-            allows_over_30000: g.frontage >= HIGHRISE_FRONTAGE && g.width >= HIGHRISE_ROAD_LARGE,
-        },
-        None => HighriseAccess { allowed: false, road: None, frontage: 0.0, width: 0.0, allows_over_30000: false },
+    // T-03: 12 m of continuous frontage on a road at least 10 m wide (18 m above 30,000 m2)
+    let ok10 = best_frontage(&plot.ring, &edges, HIGHRISE_ROAD).filter(|f| f.1 >= HIGHRISE_FRONTAGE);
+    let ok18 = best_frontage(&plot.ring, &edges, HIGHRISE_ROAD_LARGE).filter(|f| f.1 >= HIGHRISE_FRONTAGE);
+    let shown = ok10.or_else(|| best_frontage(&plot.ring, &edges, 0.0));
+    let highrise = HighriseAccess {
+        allowed: ok10.is_some(),
+        road: shown.map(|f| f.0),
+        frontage: shown.map_or(0.0, |f| f.1),
+        width: shown.map_or(0.0, |f| f.2),
+        allows_over_30000: ok18.is_some(),
     };
     if !highrise.allowed {
         warnings.push(Warning::HighRiseNotAllowed);
@@ -203,7 +260,7 @@ pub fn analyse(input: &SiteInput, bounds: Option<&[Pt]>) -> Result<Analysis, Plo
     let is_road: Vec<bool> = edges.iter().map(|e| e.road_width().is_some()).collect();
     let widths: Vec<f64> = edges.iter().map(|e| e.road_width().unwrap_or(0.0)).collect();
     let cuts = chamfers(&plot.ring, &is_road, &widths);
-    let roads = road_limits(&plot.ring, &groups);
+    let roads = road_limits(&plot.ring, &edges, &groups);
 
     let mut envelopes = vec![];
     for class in HeightClass::ALL {
@@ -221,12 +278,12 @@ pub fn analyse(input: &SiteInput, bounds: Option<&[Pt]>) -> Result<Analysis, Plo
         let mut limits = roads.clone();
         let cap = class.max_height();
         if cap.is_finite() {
-            limits.push(Limit { c0: cap, g: [0.0, 0.0], floor: f64::NEG_INFINITY, source: LimitSource::ClassCap });
+            limits.push(Limit { c0: cap, g: [0.0, 0.0], floor: f64::NEG_INFINITY, beyond: None, source: LimitSource::ClassCap });
         }
         if footprint.is_empty() {
             warnings.push(Warning::EmptyEnvelope { class });
         }
-        let caps = Caps::new(plot.area, &input.zone, class);
+        let caps = Caps::new(plot.area, &input.zone, class, highrise.allows_over_30000);
         envelopes.push(Envelope::new(class, d, footprint, limits, caps));
     }
 

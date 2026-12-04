@@ -15,16 +15,18 @@ pub enum HeightClass {
 }
 
 pub const HIGH_RISE_HEIGHT: f64 = 23.0;
+/// How far under 23 m the Mid cap sits (Mid is strictly under 23 m).
+pub const MID_MARGIN: f64 = 0.01;
 pub const EXTRA_LARGE_GFA: f64 = 10_000.0;
 
 impl HeightClass {
     pub const ALL: [HeightClass; 3] = [HeightClass::Low, HeightClass::Mid, HeightClass::High];
 
-    /// Height limit of the class. Mid is "under 23 m": a design must stay strictly below it.
+    /// Height limit of the class. Mid is "under 23 m", so its cap sits 1 cm below 23 m.
     pub fn max_height(self) -> f64 {
         match self {
             HeightClass::Low => 9.0,
-            HeightClass::Mid => HIGH_RISE_HEIGHT,
+            HeightClass::Mid => HIGH_RISE_HEIGHT - MID_MARGIN,
             HeightClass::High => f64::INFINITY,
         }
     }

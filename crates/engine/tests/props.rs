@@ -43,6 +43,15 @@ fn site_strategy() -> impl Strategy<Value = (Vec<Pt>, Vec<Edge>)> {
     })
 }
 
+/// Height limit at `p`, taking the high side where `p` sits on a step line (H-04): the limit
+/// jumps there, and overlay rounding can put a boundary vertex a hair onto the low side.
+fn limit_hi(env: &Envelope, p: Pt) -> f64 {
+    env.domain_lines()
+        .iter()
+        .filter(|b| (dot(b.n, p) - b.c).abs() < 1e-3)
+        .fold(env.height_at(p), |h, b| h.max(env.height_with(p, [p[0] - 2e-3 * b.n[0], p[1] - 2e-3 * b.n[1]])))
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(200))]
 
@@ -90,13 +99,16 @@ proptest! {
                 last = area;
                 prop_assert!(multi_area(&difference(&s, &env.footprint)) < 1e-3);
                 for sh in &s { for r in sh { for q in r {
-                    prop_assert!(env.height_at(*q) >= z - 1e-3, "{:?} vertex {:?} h={} z={}", env.class, q, env.height_at(*q), z);
+                    prop_assert!(limit_hi(env, *q) >= z - 1e-3, "{:?} vertex {:?} h={} z={}", env.class, q, limit_hi(env, *q), z);
                 } } }
             }
             let m = envelope_mesh(env);
             prop_assert!((m.top_area() - multi_area(&env.footprint)).abs() < 1e-2 * (1.0 + multi_area(&env.footprint) * 1e-4));
             for v in m.positions.chunks(3) {
-                prop_assert!((v[2] as f64) <= env.height_at([v[0] as f64, v[1] as f64]) + 1e-2);
+                let p = [v[0] as f64, v[1] as f64];
+                // on a step line (H-04, 60 m along the narrow road) the limit jumps: accept the high side
+                let lim = limit_hi(env, p);
+                prop_assert!((v[2] as f64) <= lim + 1e-2, "{:?} vertex {:?} z {} limit {}", env.class, p, v[2], lim);
             }
             prop_assert!(env.max_height() <= env.class.max_height() + 1e-9);
         }

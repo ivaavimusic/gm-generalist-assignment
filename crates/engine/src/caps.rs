@@ -22,7 +22,10 @@ pub struct Caps {
     pub plot_area: f64,
     /// FAR used for this class (zone FAR, and at most 10 for high-rise, T-05)
     pub far: f64,
+    /// most floor area this class may have
     pub max_gfa: f64,
+    /// true when `max_gfa` must not be reached (Low and Mid must stay under 10,000 m2)
+    pub max_gfa_exclusive: bool,
     pub osr: f64,
     /// building-law open space floor as a share of the plot (O-01, O-03)
     pub open_space_floor: f64,
@@ -30,12 +33,23 @@ pub struct Caps {
 }
 
 impl Caps {
-    pub fn new(plot_area: f64, zone: &Zone, class: HeightClass) -> Self {
+    /// `road_over_30000`: the plot has the 18 m road access that high-rise needs above 30,000 m2.
+    pub fn new(plot_area: f64, zone: &Zone, class: HeightClass, road_over_30000: bool) -> Self {
         let far = if class == HeightClass::High { zone.far.min(HIGHRISE_FAR_MAX) } else { zone.far };
+        let by_far = far * plot_area;
+        // Low and Mid: at 10,000 m2 a building is extra-large and takes the high-rise rules (Reg 33)
+        // High: over 30,000 m2 needs an 18 m road (T-03), up to 30,000 m2 is fine on 10 m
+        let (max_gfa, max_gfa_exclusive) = match class {
+            HeightClass::High if !road_over_30000 => (by_far.min(HIGHRISE_LARGE_GFA), false),
+            HeightClass::High => (by_far, false),
+            _ if by_far >= EXTRA_LARGE_GFA => (EXTRA_LARGE_GFA, true),
+            _ => (by_far, false),
+        };
         Caps {
             plot_area,
             far,
-            max_gfa: far * plot_area,
+            max_gfa,
+            max_gfa_exclusive,
             osr: zone.osr,
             open_space_floor: RESIDENTIAL_OPEN_SPACE,
             permeable_share: PERMEABLE_SHARE,

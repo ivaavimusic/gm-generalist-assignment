@@ -1,5 +1,5 @@
-//! Per-edge setbacks. Method proven in the geometry spike: subtract from the plot a strip along
-//! each edge (its own distance deep) and a disc at each vertex for both adjacent distances.
+//! Per-edge setbacks. Method from the geometry spike: subtract from the plot a band along each
+//! edge (its own distance on both sides) and a disc at each vertex for both adjacent distances.
 //! Result = { x in plot : dist(x, edge i) >= d[i] for every i }, conservative by under 0.2%
 //! of the distance at corners (discs are circumscribed 64-gons).
 use crate::geom::*;
@@ -21,7 +21,10 @@ pub fn setback(plot: &[Pt], d: &[f64], extra: &[Ring]) -> Multi {
             continue;
         }
         let nrm = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; // inward for CCW
-        let back = 1.0; // base pushed 1 m outside the plot to avoid coincident-edge slivers
+        // the strip covers both sides of the edge (with the corner discs it is the full band of points
+        // closer than d to the edge): in a concave plot, part of the plot can lie on the outer side
+        // of an edge near a reflex corner. At least 1 m outside also avoids coincident-edge slivers.
+        let back = d[i].max(1.0);
         forbidden.push(vec![vec![
             [a[0] - nrm[0] * back, a[1] - nrm[1] * back],
             [b[0] - nrm[0] * back, b[1] - nrm[1] * back],

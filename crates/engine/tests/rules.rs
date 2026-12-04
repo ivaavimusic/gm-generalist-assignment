@@ -120,7 +120,8 @@ fn neighbour_setback_table() {
 #[test]
 fn class_heights() {
     assert_eq!(HeightClass::Low.max_height(), 9.0);
-    assert_eq!(HeightClass::Mid.max_height(), 23.0);
+    // Mid is "under 23 m": its cap sits just below, so nothing it allows is high-rise
+    assert!(HeightClass::Mid.max_height() < 23.0 && HeightClass::Mid.max_height() >= 22.99);
     assert!(HeightClass::High.max_height().is_infinite());
     assert_eq!(HeightClass::for_height(9.0), HeightClass::Low);
     assert_eq!(HeightClass::for_height(9.01), HeightClass::Mid);
@@ -216,7 +217,10 @@ fn corner_of_unequal_roads_uses_the_wider_road() {
     // 6 m soi on the left edge (edge 3), 24 m main road on the bottom (edge 0)
     let a = analyse(&site(rect(50.0, 50.0), vec![Edge::road(1, 24.0), Edge::Neighbour, Edge::Neighbour, Edge::road(2, 6.0)]), None).unwrap();
     let hi = a.envelope(HeightClass::High).unwrap();
-    assert_eq!(hi.limits.iter().filter(|l| matches!(l.source, LimitSource::Road { .. })).count(), 1);
+    // the soi's plane exists but is switched off within 60 m of the main road (all of this plot)
+    let applying = |p: Pt| hi.limits.iter().filter(|l| matches!(l.source, LimitSource::Road { .. }) && l.applies(p)).count();
+    assert_eq!(applying([7.0, 30.0]), 1);
+    assert_eq!(applying([45.0, 45.0]), 1);
     // a point close to the soi still gets the main road's plane: 2 * (24 + y)
     assert!(close(hi.height_at([7.0, 30.0]), 2.0 * (24.0 + 30.0), 1e-9));
 }
@@ -272,7 +276,7 @@ fn edge_count_must_match() {
 
 #[test]
 fn far_and_open_space_caps() {
-    let c = Caps::new(1000.0, &y9(), HeightClass::Mid);
+    let c = Caps::new(1000.0, &y9(), HeightClass::Mid, false);
     assert!(close(c.max_gfa, 7000.0, 1e-9));
     // OSR is a share of floor area: 4.5% of 7,000 = 315, more than the 30% of plot (300) building-law floor
     assert!(close(c.min_open_space(7000.0), 315.0, 1e-9));
@@ -285,7 +289,7 @@ fn far_and_open_space_caps() {
 #[test]
 fn high_rise_far_ceiling() {
     // Reg 33 cl.5: high-rise FAR at most 10, even if a zone allowed more
-    let c = Caps::new(1000.0, &Zone::new("test", 12.0, 0.03), HeightClass::High);
+    let c = Caps::new(1000.0, &Zone::new("test", 12.0, 0.03), HeightClass::High, true);
     assert!(close(c.max_gfa, 10_000.0, 1e-9));
 }
 
@@ -319,4 +323,57 @@ fn envelope_mesh_top_covers_footprint() {
         assert_eq!(m.indices.len() % 3, 0);
         assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len() / 3));
     }
+}
+
+// ---------------- audit 2026-12-04 (Codex) regressions ----------------
+
+#[test]
+fn low_and_mid_stay_under_extra_large() {
+    // 50 x 50 m in ย.9 on a 6 m soi: FAR allows 17,500 m2, but without high-rise access a
+    // building must stay under 10,000 m2 (Reg 33 extra-large)
+    let a = analyse(&site(rect(50.0, 50.0), vec![Edge::road(1, 6.0), Edge::Neighbour, Edge::Neighbour, Edge::Neighbour]), None).unwrap();
+    for c in [HeightClass::Low, HeightClass::Mid] {
+        let e = a.envelope(c).unwrap();
+        assert!(close(e.caps.max_gfa, EXTRA_LARGE_GFA, 1e-9), "{c:?} {}", e.caps.max_gfa);
+        assert!(e.caps.max_gfa_exclusive);
+    }
+}
+
+#[test]
+fn over_30000_needs_an_18_m_road() {
+    let edges = |w| vec![Edge::road(1, w), Edge::Neighbour, Edge::Neighbour, Edge::Neighbour];
+    let a = analyse(&site(rect(80.0, 80.0), edges(10.0)), None).unwrap();
+    let hi = a.envelope(HeightClass::High).unwrap();
+    assert!(close(hi.caps.max_gfa, 30_000.0, 1e-9));
+    assert!(!hi.caps.max_gfa_exclusive);
+    let a = analyse(&site(rect(80.0, 80.0), edges(18.0)), None).unwrap();
+    assert!(close(a.envelope(HeightClass::High).unwrap().caps.max_gfa, 7.0 * 6400.0, 1e-9));
+}
+
+#[test]
+fn wider_road_reaches_only_60_m_along_the_narrow_road() {
+    // 30 x 100 m corner plot: 24 m road on the bottom (30 m long), 6 m soi on the left (100 m long)
+    let a = analyse(&site(rect(30.0, 100.0), vec![Edge::road(1, 24.0), Edge::Neighbour, Edge::Neighbour, Edge::road(2, 6.0)]), None).unwrap();
+    let hi = a.envelope(HeightClass::High).unwrap();
+    // within 60 m of the main road: the main road's plane
+    assert!(close(hi.height_at([6.0, 50.0]), 2.0 * (24.0 + 50.0), 1e-9));
+    // beyond 60 m: the soi is nearer and its plane governs again
+    assert!(close(hi.height_at([6.0, 90.0]), 2.0 * (6.0 + 6.0), 1e-9));
+    // the slice above the soi plane must not reach past 60 m
+    let s = hi.slice(100.0);
+    for sh in &s { for r in sh { for p in r { assert!(p[1] <= 60.0 + 1e-6, "{p:?}"); } } }
+    let m = envelope_mesh(hi);
+    assert!(close(m.top_area(), multi_area(&hi.footprint), 1e-2));
+}
+
+#[test]
+fn frontage_counts_only_qualifying_contiguous_edges() {
+    // one road id, but 15 m of it is 6 m wide and only 5 m is 24 m wide: no 12 m of frontage on a 10 m road
+    let plot = vec![[0.0, 0.0], [15.0, 0.0], [20.0, 0.0], [20.0, 40.0], [0.0, 40.0]];
+    let a = analyse(&site(plot.clone(), vec![Edge::road(1, 6.0), Edge::road(1, 24.0), Edge::Neighbour, Edge::Neighbour, Edge::Neighbour]), None).unwrap();
+    assert!(!a.highrise.allowed);
+    // two adjacent 12 m wide pieces of 15 m and 5 m: 20 m continuous, allowed
+    let a = analyse(&site(plot, vec![Edge::road(1, 12.0), Edge::road(1, 12.0), Edge::Neighbour, Edge::Neighbour, Edge::Neighbour]), None).unwrap();
+    assert!(a.highrise.allowed);
+    assert!(close(a.highrise.frontage, 20.0, 1e-9));
 }

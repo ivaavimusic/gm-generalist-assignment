@@ -1,0 +1,31 @@
+I found seven defects. The concrete cases below follow the current code paths; I did not change files. The existing engine and wasm tests pass, but they do not cover these cases.
+
+| Severity | Location | Failing input or scenario | Fix |
+|---|---|---|---|
+| **High** | [lib.rs:208](/Users/avigaba/Documents/Development/general-machines/crates/engine/src/lib.rs:208), [caps.rs:33](/Users/avigaba/Documents/Development/general-machines/crates/engine/src/caps.rs:33) | A 50 × 50 m ย.9 plot on a 6 m road has a FAR allowance of 17,500 m². High-rise access fails, yet the **Mid** envelope still advertises `max_gfa = 17,500`. At 10,000 m², the building becomes extra-large and needs the Reg 33 access and 6 m setbacks regardless of its height. | Make GFA class-dependent: cap Low and Mid below 10,000 m², and apply the Reg 33 rules to any design reaching that threshold. |
+| **High** | [lib.rs:189](/Users/avigaba/Documents/Development/general-machines/crates/engine/src/lib.rs:189), [lib.rs:229](/Users/avigaba/Documents/Development/general-machines/crates/engine/src/lib.rs:229) | An 80 × 80 m ย.9 plot with 80 m frontage on a 10 m road gets a High envelope with `max_gfa = 44,800`, although `allows_over_30000` is false. T-03 requires an 18 m road above 30,000 m². | Limit that envelope’s advertised GFA to 30,000 m² unless qualifying 18 m road access exists; enforce the gate when evaluating a design. |
+| **High** | [lib.rs:149](/Users/avigaba/Documents/Development/general-machines/crates/engine/src/lib.rs:149) | On a 30 × 100 m corner plot, put a 24 m road on the short bottom edge and a 6 m road on the 100 m left edge. The code discards the narrow road’s plane everywhere. At `(6, 90)`, it allows 228 m from the wide road’s plane; the narrow road’s plane allows 24 m. H-04 limits use of the wider road along the narrow road to 60 m. | Apply the wider-road exception only within its permitted length, retaining the narrow-road limit beyond it. |
+| **High** | [lib.rs:107](/Users/avigaba/Documents/Development/general-machines/crates/engine/src/lib.rs:107) | Split a 20 m frontage into adjacent edges of 15 m on a 6 m road segment and 5 m on a 24 m segment, both carrying the same road ID. Grouping sums 20 m of frontage and takes the maximum width, so it approves high-rise access. No 12 m frontage adjoins a road at least 10 m wide. | Measure qualifying continuous frontage at the required road width; do not apply a group’s maximum width to all its edges. |
+| **Medium** | [rules.rs:24](/Users/avigaba/Documents/Development/general-machines/crates/engine/src/rules.rs:24), [lib.rs:223](/Users/avigaba/Documents/Development/general-machines/crates/engine/src/lib.rs:223) | **Mid** is defined as *under* 23 m, but its class cap is exactly 23 m. For a plot whose road plane permits it, `Mid.slice(23.0)` is nonempty and the mesh reaches 23 m without High rules. | Represent the upper bound as exclusive and ensure the emitted mesh stays below it after `f32` conversion. |
+| **Medium** | [engine.ts:112](/Users/avigaba/Documents/Development/general-machines/web/src/lib/engine.ts:112) | During a drag, input A is running when newer input B is queued. When A finishes, `onResult(A)` still fires before B runs, displaying a result for a plot the pointer has already left. | Suppress completion callbacks for superseded inputs, using a request generation or equivalent latest-input check. |
+| **Medium** | [engine.ts:73](/Users/avigaba/Documents/Development/general-machines/web/src/lib/engine.ts:73), [engine.ts:99](/Users/avigaba/Documents/Development/general-machines/web/src/lib/engine.ts:99), [worker.js:4](/Users/avigaba/Documents/Development/general-machines/web/public/engine/worker.js:4) | If the worker fails to load its module, its `error` event rejects `engineReady()`, but an outstanding `analyse()` remains in `pending` with no response or rejection. If wasm initialization rejects after the worker starts, `engineReady()` can also remain unsettled because no failure message is posted. | Send a startup-failure message from the worker and reject all pending analyses on worker error or initialization failure; reset worker state for retry. |
+
+**Checked and found correct:** clockwise edge attributes are remapped to the reversed ring; the ย.9 FAR and OSR arithmetic uses total floor area, and permeable area is half the required open space; the ordinary road and neighbour setback values match the stated decisions. `cargo test -p engine -p engine-wasm --offline` passed: 29 tests.
+
+---
+
+## Resolution (Claude, 2026-12-04)
+
+Every finding was checked against the code and research notes. All seven were real and are fixed, each with a regression test in `crates/engine/tests/rules.rs` (section "audit 2026-12-04").
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Low and Mid advertised floor area of 10,000 m² or more | `Caps::max_gfa` is class dependent: Low and Mid capped at 10,000 m², marked `max_gfa_exclusive` (must stay under) |
+| 2 | High advertised more than 30,000 m² on a road under 18 m | High capped at 30,000 m² unless 12 m of frontage on a road of 18 m or more |
+| 3 | Wider-road corner rule applied across the whole plot | Narrow road planes now carry a `Beyond` half-plane: switched off within 60 m of the wider road, back on beyond it. Slices, cells and mesh split on that line; the mesh adds a vertical step face |
+| 4 | Frontage summed across edges of mixed width on one road id | Frontage is the longest continuous run of edges on one road where every edge meets the width. Each road plane uses its own edge's width |
+| 5 | Mid reached exactly 23 m | Mid cap is 22.99 m (`MID_MARGIN`) |
+| 6 | Live analyser showed a stale result before the newest one | A result is dropped when a newer input is already queued |
+| 7 | Worker load failure left calls hanging | Worker posts `init_error`; the client rejects every waiting call and drops the worker so the next call retries |
+
+Found while fixing (not in the audit): at 5,000 random cases the setback missed points on the outer side of an edge next to a reflex corner, in plots that fold back. Edge strips now cover both sides, so the forbidden zone is exactly "closer than d to the edge". Property tests now pass at 5,000 cases.

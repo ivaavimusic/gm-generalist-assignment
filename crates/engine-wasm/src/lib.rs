@@ -21,6 +21,8 @@ struct EnvelopeOut<'a> {
     max_height: f64,
     footprint_area: f64,
     max_gfa: f64,
+    /// Low and Mid must stay under `max_gfa` (10,000 m2 makes a building extra-large)
+    max_gfa_exclusive: bool,
     /// open space and footprint limits at the full FAR
     min_open_space: f64,
     max_footprint: f64,
@@ -76,6 +78,7 @@ fn run(input: &str) -> String {
                 max_height: e.max_height(),
                 footprint_area: e.footprint_area,
                 max_gfa: g,
+                max_gfa_exclusive: e.caps.max_gfa_exclusive,
                 min_open_space: e.caps.min_open_space(g),
                 max_footprint: e.caps.max_footprint(g),
                 min_permeable: e.caps.min_permeable(g),

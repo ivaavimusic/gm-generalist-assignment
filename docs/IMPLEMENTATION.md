@@ -11,17 +11,17 @@ Pure functions, no I/O. Input is a plot in local metres plus what lies beyond ea
 |---|---|
 | `frame.rs` | Longitude and latitude to local metres around the plot (WGS84 tangent plane, under 1 mm error at plot scale) |
 | `validate.rs` | Plot checks: 3 to 24 corners, finite, no edge under 5 cm, no self-intersection (including touching and fold-backs), area at least 100 m², optional demo-area bounds. Reorients to counter-clockwise and keeps `edge_src` so per-edge inputs follow |
-| `rules.rs` | Every rule value with its research id. Height classes Low (up to 9 m), Mid (under 23 m), High (23 m or more, or 10,000 m² or more) |
-| `setback.rs` | Per-edge setback region: plot minus a strip along each edge and discs at each corner (method from the spike), minus 4 m corner chamfers where two roads meet under 135 degrees |
-| `envelope.rs` | Height limit = lowest of the road planes (2 x distance to the far side of the road, floored at 2 x road width) and the class cap. `slice(z)` gives the exact floor plate allowed at height z. `cells()` splits the footprint into pieces with one planar roof each |
-| `caps.rs` | Max floor area = FAR x plot area (FAR at most 10 for high-rise). Open space needed = the larger of OSR x floor area and 30% of the plot. Half of it permeable |
+| `rules.rs` | Every rule value with its research id. Height classes Low (up to 9 m), Mid (under 23 m, capped at 22.99 m), High (23 m or more, or 10,000 m² or more) |
+| `setback.rs` | Per-edge setback region: plot minus a band on both sides of each edge and discs at each corner (so exactly the points closer than the setback to that edge), minus 4 m corner chamfers where two roads meet under 135 degrees |
+| `envelope.rs` | Height limit = lowest of the road planes (2 x distance to the far side of the road, floored at 2 x road width) and the class cap. A narrower road at a corner is switched off within 60 m of the wider road (`Beyond`) and applies again past it. `slice(z)` gives the exact floor plate allowed at height z. `cells()` splits the footprint into pieces with one planar roof each |
+| `caps.rs` | Max floor area = FAR x plot area (FAR at most 10 for high-rise), and by class: Low and Mid stay under 10,000 m² (extra-large), High at most 30,000 m² unless an 18 m road. Open space needed = the larger of OSR x floor area and 30% of the plot. Half of it permeable |
 | `mesh.rs` | Exact triangle mesh of the allowed space: planar roof per cell, walls split wherever the governing limit changes |
-| `lib.rs` | `analyse(site, bounds)`: runs the pipeline, picks road planes (wider road at corners and within 60 m), checks high-rise access (12 m frontage on a road of 10 m or more), returns warnings |
+| `lib.rs` | `analyse(site, bounds)`: runs the pipeline, picks road planes (wider road at corners and within 60 m), checks high-rise access (longest continuous frontage on one road where every edge is 10 m or wider, at least 12 m), returns warnings |
 
 Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbour setbacks S-06, S-07, S-10, height plane H-02 to H-04, chamfer S-05, high-rise access T-03, high-rise FAR ceiling T-05, open space O-01 and O-03, zoning FAR, OSR and permeable share.
 
 **Tests.** `cargo test -p engine --release`
-- `tests/rules.rs`, 26 tests: each rule worked by hand (setback tables, rectangle footprints, dumbbell split, chamfer area, single road plane, wider-road corner, far-apart roads, narrow soi and short frontage blocking high-rise, clockwise input mapping, caps, local frame scale, mesh roof area).
+- `tests/rules.rs`, 30 tests (4 added from the audit): each rule worked by hand (setback tables, rectangle footprints, dumbbell split, chamfer area, single road plane, wider-road corner, far-apart roads, narrow soi and short frontage blocking high-rise, clockwise input mapping, caps, local frame scale, mesh roof area).
 - `tests/props.rs`, 2 property tests on random star-shaped (often concave) plots with random roads: the setback region is inside the plot, every corner of it respects every edge distance, every comfortably legal point is kept; envelope slices shrink with height, stay in the footprint and never exceed the height limit; mesh roof area equals footprint area and no vertex is above the limit. Run with `PROPTEST_CASES=5000` before a release (passes).
 - Speed: `cargo run -p engine --release --example timing`. 0.19 ms for a full analysis and three meshes of an L-shaped corner plot (budget 2 ms).
 
@@ -48,4 +48,4 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 
 | Date | Scope | Auditor | Result |
 |---|---|---|---|
-| 2026-12-04 | Engine, wasm bridge, worker | Codex gpt-6-sol, medium | in progress, see `docs/audits/2026-12-04-engine-codex.md` |
+| 2026-12-04 | Engine, wasm bridge, worker | Codex gpt-6-sol, medium | 7 findings, all confirmed and fixed with regression tests; 1 more found while fixing. See `docs/audits/2026-12-04-engine-codex.md` |

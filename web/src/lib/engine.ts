@@ -28,6 +28,8 @@ export type Limit = {
   c0: number;
   g: Pt;
   floor: number | null;
+  /** the limit applies only where n . p > c (narrow road beyond 60 m from the wider road) */
+  beyond: { n: Pt; c: number } | null;
   source: { kind: "road"; road: number; width: number } | { kind: "class_cap" };
 };
 
@@ -38,6 +40,8 @@ export type EnvelopeResult = {
   max_height: number;
   footprint_area: number;
   max_gfa: number;
+  /** true when the building must stay under max_gfa, not reach it */
+  max_gfa_exclusive: boolean;
   min_open_space: number;
   max_footprint: number;
   min_permeable: number;
@@ -67,23 +71,45 @@ let nextId = 1;
 const pending = new Map<number, Pending>();
 let readyPromise: Promise<string> | null = null;
 
+/** Fail every waiting call and drop the worker, so the next call starts a fresh one. */
+function failAll(reason: unknown) {
+  for (const p of pending.values()) p.reject(reason);
+  pending.clear();
+  worker?.terminate();
+  worker = null;
+  readyPromise = null;
+}
+
 function getWorker(): Worker {
   if (worker) return worker;
-  worker = new Worker("/engine/worker.js", { type: "module" });
+  const w = new Worker("/engine/worker.js", { type: "module" });
+  worker = w;
   readyPromise = new Promise((resolve, reject) => {
-    worker!.addEventListener("error", (e) => reject(e));
-    worker!.addEventListener("message", (e) => {
+    w.addEventListener("message", (e) => {
       if (e.data?.type === "ready") resolve(e.data.version as string);
+      if (e.data?.type === "init_error") {
+        const err = new Error(`engine failed to load ${e.data.message}`);
+        reject(err);
+        failAll(err);
+      }
+    });
+    w.addEventListener("error", (e) => {
+      const err = new Error(`engine worker error ${e.message ?? ""}`);
+      reject(err);
+      failAll(err);
     });
   });
-  worker.addEventListener("message", (e) => {
+  // a rejected ready promise must not surface as an unhandled rejection
+  readyPromise.catch(() => {});
+  w.addEventListener("message", (e) => {
     const { id, result, ms } = e.data ?? {};
+    if (typeof id !== "number") return;
     const p = pending.get(id);
     if (!p) return;
     pending.delete(id);
     p.resolve({ result, ms });
   });
-  return worker;
+  return w;
 }
 
 /** Resolves with the engine version once the wasm has loaded. */
@@ -106,13 +132,20 @@ export function analyse(input: SiteInput): Promise<{ result: EngineResult; ms: n
  * Latest-wins runner for pointer moves: while one call is in flight, only the newest input is
  * kept, so the engine never falls behind the pointer.
  */
-export function createLiveAnalyser(onResult: (r: { result: EngineResult; ms: number }) => void) {
+export function createLiveAnalyser(
+  onResult: (r: { result: EngineResult; ms: number }) => void,
+  onError?: (e: unknown) => void,
+) {
   let busy = false;
   let queued: SiteInput | null = null;
   const run = async (input: SiteInput) => {
     busy = true;
     try {
-      onResult(await analyse(input));
+      const r = await analyse(input);
+      // a newer input arrived while this ran: its result is stale, skip it
+      if (!queued) onResult(r);
+    } catch (e) {
+      onError?.(e);
     } finally {
       busy = false;
       if (queued) {

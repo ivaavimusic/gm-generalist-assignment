@@ -70,6 +70,10 @@ pub fn envelope_mesh(env: &Envelope) -> Mesh {
                         cross(f(a), f(b));
                     }
                 }
+                // and the limit switches on or off across each Beyond line
+                for line in env.domain_lines() {
+                    cross(dot(line.n, a) - line.c, dot(line.n, b) - line.c);
+                }
                 ts.sort_by(|x, y| x.partial_cmp(y).unwrap());
                 for w in ts.windows(2) {
                     if w[1] - w[0] < 1e-12 {
@@ -79,12 +83,22 @@ pub fn envelope_mesh(env: &Envelope) -> Mesh {
                     let p1 = [a[0] + w[1] * (b[0] - a[0]), a[1] + w[1] * (b[1] - a[1])];
                     let i0 = m.push(p0, 0.0);
                     let i1 = m.push(p1, 0.0);
-                    let i2 = m.push(p1, env.height_at(p1));
-                    let i3 = m.push(p0, env.height_at(p0));
+                    // heights from the limits that apply along this piece (taken at its middle)
+                    let mid = [(p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0];
+                    let i2 = m.push(p1, env.height_with(p1, mid));
+                    let i3 = m.push(p0, env.height_with(p0, mid));
                     m.indices.extend([i0, i1, i2, i0, i2, i3]);
                 }
             }
         }
+    }
+    // steps inside the footprint where a road plane switches on (H-04, 60 m along the narrow road)
+    for st in env.steps() {
+        let i0 = m.push(st.a, st.low[0]);
+        let i1 = m.push(st.b, st.low[1]);
+        let i2 = m.push(st.b, st.high[1]);
+        let i3 = m.push(st.a, st.high[0]);
+        m.indices.extend([i0, i1, i2, i0, i2, i3]);
     }
     m
 }
