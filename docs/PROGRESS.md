@@ -17,15 +17,15 @@ Clock: started 2026-12-04 16:04 IST, deadline 2026-12-06 16:04 IST. Submit by 15
 | 4 | Drawing: pen, presets, vertex edit, validation warnings | done, live (left rail, Figma-like frame: scale, rotate, corner edit, exact size, delete) |
 | 5 | Road detection from BMA roads, road popover with rules, entry dialog for corner plots | done, live (roads and zone in the browser, road popover with editable width, entry choice, zone chip, warnings) |
 | 6 | Rules panel with numbers and sources | done, live (right panel, per class, short notes and sources) |
-| 7 | Envelope in 3D with rule toggles | 3D allowed space live for the chosen class; rule toggles todo |
+| 7 | Envelope in 3D with rule toggles | 3D allowed space live; rule toggles in progress (feat/toggles) |
 | 8 | Designs A, B, C + checklists + design carousel | done, live (A, B, C carousel, placed design in 3D with floor lines, checklist, units and parking) |
-| 9 | Building type carousel (condo, then one more) | todo |
-| 10 | Trust: indicative note, estimated tags, zone-boundary warning, attribution | todo |
-| 11 | Level 2 detail on designs | todo |
-| 12 | Camera: orbit, fly, cinematic | todo |
-| 13 | Break-it test pass, mobile pass, performance pass | todo |
+| 9 | Building type input (condo and office) | in progress (feat/type) |
+| 10 | Trust: indicative note, estimated tags, zone-boundary warning, attribution | done, live (plus road overlap warning, replaced buildings shown) |
+| 11 | Level 2 detail on designs | cut (not in the brief, founder 5 Dec) |
+| 12 | Camera: orbit, fly, cinematic | orbit done (Cmd drag, trackpad, 3D and top toggle); fly and cinematic cut |
+| 13 | Break-it test pass, mobile pass, performance pass | phone layout in progress (feat/phone); break-it next |
 | 14 | Submission: repo public, doc, transcripts, founder's own writing | todo |
-| 15 | Stretch: street-level walk mode | stretch |
+| 15 | Stretch: street-level walk mode | cut |
 
 ## Audits
 - 2026-12-04 designs and site audit by Codex: 9 findings (4 high), fixes in progress (agent, feat/auditfix)

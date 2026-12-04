@@ -118,3 +118,4 @@ Format: **Call.** Why. Alternatives. Revisit if.
 - **Frame angle is kept in the undo snapshot (5 Dec).** Not asked for, but without it undoing a rotation brings the outline back with the frame still turned.
 - **Redo is in the left rail too, not only Undo (5 Dec).** Undoing a plot away hides the plot bar, so without a rail button redo would be keyboard only.
 - **Escape is two step (5 Dec).** With a corner picked, Escape lets go of the corner; pressed again it lets go of the plot. Same as Delete, which removes the corner first and the plot only when no corner is picked.
+- **Scope narrowed to the brief (founder, 5 Dec 01:15 IST).** Remaining work is only what the brief requires: building type input (condo and office), rule toggles on the allowed space, phone layout, a break-it pass over R1 to R10, and the submission doc. Cut: camera fly-through, cinematic view, walk mode, level 2 architectural detail, suggested plots. None of these is a brief requirement.
