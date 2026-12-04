@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AnalysisProvider, PlotProvider, PlotWorkspace } from "@/components/draw";
 import { BaseMap, MapProvider, ViewToggle } from "@/components/map";
 import { PlotEnvelope, RulesPanel, ViewProvider } from "@/components/rules";
@@ -14,6 +15,9 @@ export default function Home() {
                 <BaseMap />
                 <ViewToggle />
                 <PlotEnvelope />
+                <p className="map-note">
+                  Indicative only, <Link href="/terms">read the terms</Link>
+                </p>
                 <PlotWorkspace>
                   <RulesPanel />
                 </PlotWorkspace>

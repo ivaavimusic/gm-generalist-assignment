@@ -4,7 +4,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import { useTheme } from "next-themes";
-import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { useEffect, useRef, useState } from "react";
 import { colourPaints, emptyStyle, loadBaseStyle, recolour, themedStyle, type MapTheme } from "./base-style";
 import { DATA, DEMO_BBOX, MAX_BOUNDS } from "./config";
 import { decodeBuildings } from "./decode-buildings";
@@ -58,6 +59,8 @@ export function BaseMap() {
   const themeRef = useRef(theme);
   const mapRef = useRef<MapLibreMap | null>(null);
   const baseRef = useRef<StyleSpecification | null>(null);
+  // hide the map until its first full render, so it appears once instead of flickering in
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
   useEffect(() => {
     const container = ref.current;
@@ -143,9 +146,16 @@ export function BaseMap() {
         mapRef.current = map;
         if (process.env.NODE_ENV !== "production") window.__gmMap = map;
         setMap(map);
+        map.once("idle", () => setState("ready"));
+      });
+      map.on("error", (e) => {
+        // a missing tile is fine; only a failed style or data load leaves the map unusable
+        if (!mapRef.current) console.error("Map error", e.error);
       });
     })().catch((err) => {
-      if (!abort.signal.aborted) console.error("Map failed to load", err);
+      if (abort.signal.aborted) return;
+      console.error("Map failed to load", err);
+      setState("error");
     });
 
     return () => {
@@ -164,5 +174,26 @@ export function BaseMap() {
     applyTheme(map, baseRef.current, theme);
   }, [theme]);
 
-  return <div ref={ref} className="map-stage" />;
+  return (
+    <>
+      <div ref={ref} className="map-stage" data-state={state} />
+      {state !== "ready" && (
+        <div className="map-loading" role="status" aria-live="polite">
+          {state === "loading" ? (
+            <>
+              <span className="map-loading-bar" aria-hidden />
+              <span>Loading Thonglor and Ekkamai</span>
+            </>
+          ) : (
+            <>
+              <span>The map could not load</span>
+              <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+                Try again
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
 }

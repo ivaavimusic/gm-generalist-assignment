@@ -11,7 +11,11 @@ export function PlotStatus({ d }: { d: ReturnType<typeof usePlotDrawing> }) {
     ? { tone: "error" as const, text: d.blocked }
     : d.mode === "draw"
       ? { tone: "info" as const, text: "Click to add corners, click the first corner to finish" }
-      : plotMessage(d.hasPlot ? result : null);
+      : d.hasPlot
+        ? plotMessage(result)
+        : d.ready
+          ? { tone: "info" as const, text: "Draw a plot, or pick a shape on the left" }
+          : null;
   if (!msg) return null;
   return (
     <p role="status" className="map-status" data-tone={msg.tone}>
