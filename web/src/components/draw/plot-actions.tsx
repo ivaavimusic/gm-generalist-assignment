@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcwIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
+import { Redo2Icon, RotateCcwIcon, RotateCwIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,7 +41,7 @@ function Field({ id, label, value, unit, onCommit }: { id: string; label: string
   );
 }
 
-/** Small bar that floats below the selected plot: rotate, exact width, depth and angle, and delete (the picked corner, or the plot). */
+/** Small bar that floats below the selected plot: undo and redo, rotate, exact width, depth and angle, and delete (the picked corner, or the plot). */
 export function PlotActions({ d, g }: { d: ReturnType<typeof usePlotDrawing>; g: ReturnType<typeof useTransformGestures> }) {
   const { map, ring, selected, angle, corner } = d;
   useMapTick(map);
@@ -54,7 +54,7 @@ export function PlotActions({ d, g }: { d: ReturnType<typeof usePlotDrawing>; g:
   const tips = [-1, 1].flatMap((i) => [-1, 1].map((j) => map.project(fromUV(box, [(i * box.w) / 2, (j * box.h) / 2]))));
   const centre = map.project(box.centre);
   const size = map.getContainer().getBoundingClientRect();
-  const half = Math.min(190, size.width / 2);
+  const half = Math.min(270, size.width / 2);
   const left = Math.min(Math.max(centre.x, half), size.width - half);
   const top = Math.min(Math.max(...tips.map((p) => p.y)), size.height - 96);
 
@@ -68,6 +68,13 @@ export function PlotActions({ d, g }: { d: ReturnType<typeof usePlotDrawing>; g:
 
   return (
     <div className="plot-actions" style={{ left, top }} role="toolbar" aria-label="Plot actions">
+      <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo" disabled={!d.history.canUndo} onClick={d.history.undo}>
+        <Undo2Icon />
+      </Button>
+      <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo" disabled={!d.history.canRedo} onClick={d.history.redo}>
+        <Redo2Icon />
+      </Button>
+      <div className="plot-actions-sep" />
       <Button variant="ghost" size="icon-sm" aria-label={`Rotate ${STEP} degrees left`} title={`Rotate ${STEP}° left`} onClick={() => turn(-STEP)}>
         <RotateCcwIcon />
       </Button>

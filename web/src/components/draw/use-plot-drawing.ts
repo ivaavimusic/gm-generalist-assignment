@@ -16,6 +16,7 @@ import type { LonLat } from "@/lib/engine";
 import { minAreaAngle } from "./geometry";
 import { usePlot } from "./plot-context";
 import { presetRing, type PresetId } from "./presets";
+import { usePlotHistory, type PlotSnapshot } from "./use-plot-history";
 
 const MAX_CORNERS = 24;
 
@@ -53,7 +54,7 @@ function ringOf(f: GeoJSONStoreFeatures | undefined): LonLat[] | null {
 /** Terra Draw on the map: pen, preset shapes and selecting the one plot, with live validation. It holds the outline; the handles write to it through `setOutline`. */
 export function usePlotDrawing() {
   const map = useMap();
-  const { ring, setRing, resetEdits } = usePlot();
+  const { ring, overrides, zoneOverride, entry, setRing, setOverrides, setZone, setEntry, resetEdits } = usePlot();
   const drawRef = useRef<TerraDraw | null>(null);
   const plotIdRef = useRef<string | number | null>(null);
   const [mode, setMode] = useState<DrawMode>("idle");
@@ -99,7 +100,8 @@ export function usePlotDrawing() {
               feature: { draggable: false, validation },
             },
           },
-          keyEvents: { deselect: "Escape", delete: null, rotate: null, scale: null },
+          // keys are ours (use-plot-shortcuts.ts)
+          keyEvents: { deselect: null, delete: null, rotate: null, scale: null },
           styles: styles.select,
         }),
       ],
@@ -132,7 +134,8 @@ export function usePlotDrawing() {
         setAngle(minAreaAngle(r));
         setCorner(null);
       }
-      sync();
+      // set the outline now, in the same update as the reset, so a new plot is one undo step
+      if (r) setRing(r);
       if (draw.getMode() !== "select") {
         draw.setMode("select");
         draw.selectFeature(id);
@@ -259,6 +262,18 @@ export function usePlotDrawing() {
   /** Drop the "not allowed" message once a gesture ends: the outline on the map is always an allowed one. */
   const settle = useCallback(() => setBlocked(null), []);
 
+  /** Let go of the plot (it stays, the handles and the bar hide). */
+  const deselect = useCallback(() => {
+    const draw = drawRef.current;
+    const id = plotIdRef.current;
+    if (!draw || id === null) return;
+    try {
+      draw.deselectFeature(id);
+    } catch {
+      // not selected
+    }
+  }, []);
+
   const edit = useCallback(() => {
     const draw = drawRef.current;
     const id = plotIdRef.current;
@@ -268,5 +283,46 @@ export function usePlotDrawing() {
     setMode("edit");
   }, []);
 
-  return { map, ring, ready: !!map, mode, blocked, selected, hasPlot: !!ring, angle, corner, setCorner, deleteCorner, settle, maxCorners: MAX_CORNERS, startPen, placePreset, clear, edit, setOutline };
+  /** Put a remembered plot back: the outline into the drawing (or no plot), and what the user set by hand. */
+  const restore = useCallback(
+    (s: PlotSnapshot) => {
+      const draw = drawRef.current;
+      if (!draw) return;
+      if (!s.ring) {
+        clear();
+      } else {
+        // leave the pen if it is out (its unfinished outline is dropped)
+        if (draw.getMode() !== "select") draw.setMode("select");
+        const id = plotIdRef.current;
+        if (id !== null && draw.getSnapshotFeature(id)) {
+          setOutline(s.ring, s.angle);
+        } else {
+          draw.clear();
+          const res = draw.addFeatures([
+            { type: "Feature", geometry: { type: "Polygon", coordinates: [[...s.ring, s.ring[0]]] }, properties: { mode: "polygon" } },
+          ])[0];
+          if (!res?.valid) return;
+          plotIdRef.current = res.id as string;
+          setRing(s.ring);
+          setAngle(s.angle);
+        }
+        try {
+          draw.selectFeature(plotIdRef.current as string);
+        } catch {
+          // already selected
+        }
+        setMode("edit");
+      }
+      setOverrides(() => s.overrides);
+      setZone(s.zoneOverride);
+      setEntry(s.entry);
+      setCorner(null);
+      setBlocked(null);
+    },
+    [clear, setOutline, setRing, setOverrides, setZone, setEntry],
+  );
+
+  const history = usePlotHistory({ ring, overrides, zoneOverride, entry, angle }, restore);
+
+  return { map, ring, ready: !!map, mode, blocked, selected, hasPlot: !!ring, angle, corner, setCorner, deleteCorner, settle, maxCorners: MAX_CORNERS, startPen, placePreset, clear, edit, deselect, setOutline, history };
 }

@@ -47,25 +47,15 @@ export function TransformOverlay({ d, g }: { d: Drawing; g: Gestures }) {
   const coarse = useSyncExternalStore(subscribeCoarse, () => window.matchMedia(coarseQuery).matches, () => false);
   const shown = !!map && !!ring && selected && d.mode === "edit";
 
-  // Delete removes the picked corner, Escape lets go of it; a click on the map lets go of it too
+  // a click on the map lets go of the picked corner (keys are in use-plot-shortcuts.ts)
   useEffect(() => {
     if (!shown || corner === null) return;
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if (e.key === "Delete" || e.key === "Backspace") {
-        e.preventDefault();
-        deleteCorner(corner);
-      }
-    };
     const onClick = () => setCorner(null);
-    window.addEventListener("keydown", onKey);
     map?.on("click", onClick);
     return () => {
-      window.removeEventListener("keydown", onKey);
       map?.off("click", onClick);
     };
-  }, [shown, corner, deleteCorner, setCorner, map]);
+  }, [shown, corner, setCorner, map]);
 
   if (!map || !ring || !shown) return null;
 
