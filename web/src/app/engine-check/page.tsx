@@ -58,7 +58,7 @@ export default function EngineCheck() {
                 {result.envelopes.map((e) => (
                   <span key={e.class} className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{e.class}</Badge>
-                    footprint {e.footprint_area.toFixed(1)} m², height up to {e.max_height.toFixed(1)} m, floor area {e.max_gfa_exclusive ? "under" : "up to"}{" "}
+                    footprint {e.footprint_area.toFixed(1)} m², height up to {e.max_height.toFixed(2)} m, floor area {e.max_gfa_exclusive ? "under" : "up to"}{" "}
                     {e.max_gfa.toFixed(0)} m²
                   </span>
                 ))}
