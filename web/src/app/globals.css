@@ -191,6 +191,15 @@
 .dark .map-stage .maplibregl-ctrl-group button .maplibregl-ctrl-icon,
 .dark .map-stage .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
+/* floating panels over the map (plot tools, rules, designs): top left on desktop, top on phones,
+ clear of the map buttons on the right */
+.map-overlay {
+  position: absolute; z-index: 2; top: 12px; left: 12px; right: 56px;
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.map-overlay > * { pointer-events: auto; }
+@media (min-width: 640px) { .map-overlay { right: auto; width: 340px; } }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

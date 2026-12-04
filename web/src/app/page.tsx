@@ -1,3 +1,4 @@
+import { AnalysisProvider, PlotDraw, PlotProvider } from "@/components/draw";
 import { BaseMap, MapProvider } from "@/components/map";
 
 export default function Home() {
@@ -6,7 +7,14 @@ export default function Home() {
       <main className="panel map-panel">
         <h1 className="sr-only">Thonglor and Ekkamai, Bangkok</h1>
         <MapProvider>
-          <BaseMap />
+          <PlotProvider>
+            <AnalysisProvider>
+              <BaseMap />
+              <div className="map-overlay">
+                <PlotDraw />
+              </div>
+            </AnalysisProvider>
+          </PlotProvider>
         </MapProvider>
       </main>
     </div>

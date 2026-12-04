@@ -55,6 +55,17 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 - **Speed**: MapLibre is a separate chunk loaded after first paint. Rotating at pitch 60 over all 14,712 buildings ran at 60 fps (worst frame 19 ms) at 1440 x 900 and 390 x 844 on an M4 laptop in Chromium.
 - **Not yet**: no drawing tools, no road popover, no theme toggle on the page (it follows the system setting).
 
+## Plot drawing (`web/src/components/draw`)
+
+- Terra Draw 1.40.0 with its MapLibre adapter 1.5.0 (pinned). Pen tool (click corners, click the first corner to finish), presets (rectangle 40 x 30 m, L shape 44 x 44 m with a 22 m notch, trapezoid 44 and 28 m by 32 m) placed at the map centre with a zoom to the plot, then corner editing: drag corners, drag midpoints to add corners, right click a corner to remove it.
+- One plot at a time: finishing a new outline replaces the old one.
+- Blocked while drawing or editing, with a live message: outlines that cross themselves and more than 24 corners. Everything else the engine checks (minimum 100 m², very short edges) is reported in plain words from the engine result (`messages.ts`).
+- State: `PlotProvider` holds the corners (lon, lat), what lies beyond each edge, and the zone. `AnalysisProvider` runs the engine once per change with the newest-input-wins analyser and shares the result with every panel (`useLiveAnalysisContext`).
+- Presets are rounded to 8 decimals (about 1 mm) because Terra Draw refuses coordinates with more than 9.
+- Floating panels sit in `.map-overlay` (global rule in `globals.css`): top left on desktop, along the top on phones clear of the map buttons.
+- Tested in the browser: each preset gives its exact area (1,200, 1,452 and 1,152 m²), pen drawing replaces the plot, a crossing click is refused with the message, phone width works.
+- Not yet: edges are all treated as neighbours until road detection (`crates/site`) is wired in; the zone defaults to ย.9 until the zone lookup is wired in.
+
 ## Audits
 
 | Date | Scope | Auditor | Result |
