@@ -89,8 +89,12 @@ pub struct Floor {
     pub z1: f64,
     #[serde(rename = "use")]
     pub use_: FloorUse,
-    /// m², rounded to 0.01; the design's floor area is the sum of these
+    /// m², cut down to the 0.01 m² below (reported value); the design's reported floor area is
+    /// the sum of these
     pub area: f64,
+    /// m², the plate's exact area: every limit, class and check is decided on this
+    #[serde(skip)]
+    pub exact: f64,
     /// floor plate, local metres (rounded to the millimetre in JSON)
     #[serde(serialize_with = "ser_mm")]
     pub outline: Multi,
@@ -135,7 +139,10 @@ pub struct Design {
     pub entry_edge: usize,
     pub floors: Vec<Floor>,
     pub height: f64,
+    /// reported floor area: the sum of the floors' reported areas, so the column adds up. Class,
+    /// caps and checks use the exact area, which is at most a hundredth per floor above this
     pub gfa: f64,
+    /// exact floor area / plot area
     pub far: f64,
     /// most floor area this design could have had (FAR, class cap, zone gate)
     pub gfa_cap: f64,
@@ -270,6 +277,17 @@ fn r2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+/// Cut down to the 0.01 below, so a reported floor area never overstates the exact one (the
+/// 1e-7 absorbs float noise on values that are exactly on a hundredth).
+fn cut2(v: f64) -> f64 {
+    ((v * 100.0 + 1e-7).floor() / 100.0).max(0.0)
+}
+
+fn floor_of(z0: f64, z1: f64, use_: FloorUse, outline: Multi) -> Floor {
+    let exact = multi_area(&outline);
+    Floor { z0, z1, use_, area: cut2(exact), exact, outline }
+}
+
 /// One floor in a stack plan: floor-to-floor height, use, and the plate before clipping.
 type Plan<'b> = dyn Fn(usize) -> (f64, FloorUse, &'b Multi) + 'b;
 
@@ -278,7 +296,7 @@ type Plan<'b> = dyn Fn(usize) -> (f64, FloorUse, &'b Multi) + 'b;
 /// class limit, or when the next floor is too small (road plane).
 fn stack(ctx: &Ctx, env: &Envelope, plan: &Plan) -> (Vec<Floor>, Stop) {
     let (cap, exclusive) = ctx.gfa_cap(env);
-    // floors are rounded to 0.01 m²; keep the rounded sum on the right side of the cap
+    // decided on exact areas; an exclusive cap (under 10,000 m²) keeps a hundredth clear of it
     let target = if exclusive { cap - 0.01 } else { cap };
     let mut floors: Vec<Floor> = vec![];
     let mut gfa = 0.0;
@@ -290,7 +308,7 @@ fn stack(ctx: &Ctx, env: &Envelope, plan: &Plan) -> (Vec<Floor>, Stop) {
             return (floors, Stop::ClassHeight);
         }
         let plate = intersect(base, &ctx.slice(env, z1));
-        let a = r2(multi_area(&plate));
+        let a = multi_area(&plate);
         if a < MIN_FLOOR {
             return (floors, Stop::HeightLimit);
         }
@@ -298,22 +316,23 @@ fn stack(ctx: &Ctx, env: &Envelope, plan: &Plan) -> (Vec<Floor>, Stop) {
             let remaining = target - gfa;
             if remaining >= MIN_FLOOR {
                 let part = ctx.trim(&plate, remaining - 0.01, Keep::Back);
-                let pa = r2(multi_area(&part));
-                if pa >= MIN_FLOOR && gfa + pa <= target + 1e-9 {
-                    floors.push(Floor { z0, z1, use_, area: pa, outline: part });
+                let pa = multi_area(&part);
+                if pa >= MIN_FLOOR && gfa + pa <= target {
+                    floors.push(floor_of(z0, z1, use_, part));
                 }
             }
             return (floors, Stop::FloorAreaCap);
         }
         gfa += a;
-        floors.push(Floor { z0, z1, use_, area: a, outline: plate });
+        floors.push(floor_of(z0, z1, use_, plate));
         z0 = z1;
     }
     (floors, Stop::FloorLimit)
 }
 
+/// Exact total floor area (what limits and checks use).
 fn gfa_of(floors: &[Floor]) -> f64 {
-    floors.iter().map(|f| f.area).sum()
+    floors.iter().map(|f| f.exact).sum()
 }
 
 /// Area seen from above. Floors are nested by construction (each plate sits inside the one
@@ -572,10 +591,10 @@ fn finish(ctx: &Ctx, strategy: MassingStrategy, c: Candidate) -> Design {
     let gen_env = a.envelope(c.class_gen).expect("generated in an existing envelope");
     let (gfa_cap, gfa_cap_exclusive) = ctx.gfa_cap(gen_env);
 
-    let residential_area: f64 = c.floors.iter().filter(|f| f.use_ == FloorUse::Residential).map(|f| f.area).sum();
-    let parking_area: f64 = c.floors.iter().filter(|f| f.use_ == FloorUse::Parking).map(|f| f.area).sum();
+    let residential_area: f64 = c.floors.iter().filter(|f| f.use_ == FloorUse::Residential).map(|f| f.exact).sum();
+    let parking_area: f64 = c.floors.iter().filter(|f| f.use_ == FloorUse::Parking).map(|f| f.exact).sum();
     let units = (residential_area * NET_TO_GROSS / AVG_UNIT).floor() as usize;
-    let large_building = gfa > LARGE_GFA || c.floors.iter().any(|f| f.area > LARGE_GFA) || (height >= LARGE_HEIGHT && gfa > LARGE_GFA_TALL);
+    let large_building = gfa > LARGE_GFA || c.floors.iter().any(|f| f.exact > LARGE_GFA) || (height >= LARGE_HEIGHT && gfa > LARGE_GFA_TALL);
     // every unit is at the 35 m² average, so none reaches 60 m² (P-01 gives no cars)
     let parking_by_units = if AVG_UNIT >= PARKING_UNIT_MIN { units } else { 0 };
     let parking_by_area = if large_building { ((gfa - parking_area) / PARKING_AREA_PER_CAR).ceil().max(0.0) as usize } else { 0 };
@@ -594,7 +613,8 @@ fn finish(ctx: &Ctx, strategy: MassingStrategy, c: Candidate) -> Design {
         generated_in: c.class_gen,
         entry_edge: ctx.entry,
         height,
-        gfa: r2(gfa),
+        // reported: the sum of the reported floors (r2 only clears float noise from the sum)
+        gfa: r2(c.floors.iter().map(|f| f.area).sum()),
         far: gfa / a.plot.area,
         gfa_cap,
         gfa_cap_exclusive,

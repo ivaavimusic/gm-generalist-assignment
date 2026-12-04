@@ -113,11 +113,14 @@ impl Site {
         self.edges.iter().filter(|e| e.road.is_some()).map(|e| e.index).collect()
     }
 
-    /// Per-edge inputs for the engine, in the order given.
+    /// Per-edge inputs for the engine, in the order given. A road along only part of an edge
+    /// carries its matched frontage, so only that part counts for access (T-03); a road along
+    /// the whole edge leaves `frontage` out.
     pub fn engine_edges(&self) -> Vec<engine::Edge> {
         self.edges
             .iter()
             .map(|e| match &e.road {
+                Some(r) if r.frontage < e.length => engine::Edge::road_part(r.road, r.width, r.frontage),
                 Some(r) => engine::Edge::road(r.road, r.width),
                 None => engine::Edge::Neighbour,
             })
@@ -128,9 +131,14 @@ impl Site {
         self.zone.as_ref().map(|z| engine::Zone::new(&z.code, z.far, z.osr))
     }
 
+    /// Engine input in this site's local metres with a given zone.
+    pub fn engine_input_with(&self, zone: engine::Zone) -> engine::SiteInput {
+        engine::SiteInput { plot: self.plot.clone(), edges: self.engine_edges(), zone }
+    }
+
     /// Engine input in this site's local metres, or `None` when no zone was found.
     pub fn engine_input(&self) -> Option<engine::SiteInput> {
-        Some(engine::SiteInput { plot: self.plot.clone(), edges: self.engine_edges(), zone: self.engine_zone()? })
+        Some(self.engine_input_with(self.engine_zone()?))
     }
 }
 

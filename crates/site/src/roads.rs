@@ -8,7 +8,7 @@
 //! along; the road with the best coverage times fit wins, if coverage reaches `min_coverage`.
 use crate::data::{RoadFeature, WidthSource};
 use crate::{LonLat, SiteEdge, SiteWarning, bbox_overlap, grown_bbox};
-use engine::{LocalFrame, Pt, dot, len, sub};
+use engine::{LocalFrame, Pt, dot, len, point_in_ring, sub};
 use serde::Serialize;
 
 #[derive(Clone, Debug, Serialize)]
@@ -25,7 +25,8 @@ pub struct DetectOptions {
     pub low_confidence: f64,
     /// warn when a zone with other rules is this close to the plot, metres
     pub zone_near: f64,
-    /// share of the plot area in a zone that counts as being in it
+    /// a zone holding less than this share of the plot is also checked for the near-boundary
+    /// warning; any crossing beyond the outline's precision (1 mm) is in the zone and can govern
     pub min_zone_share: f64,
 }
 
@@ -59,6 +60,9 @@ pub struct RoadMatch {
     pub centreline_offset: f64,
     /// share of the edge length the road runs along, 0 to 1
     pub coverage: f64,
+    /// longest continuous stretch of the edge the road runs along, metres (the engine's
+    /// `frontage`, for the 12 m high-rise access rule T-03)
+    pub frontage: f64,
     /// angle between edge and centreline, degrees
     pub angle_deg: f64,
     /// 0 to 1: coverage times how well angle and offset fit
@@ -70,11 +74,11 @@ pub struct RoadMatch {
 pub struct RoadSummary {
     pub road: u32,
     pub name: Option<String>,
-    /// widest width over its edges (the engine uses the same rule)
+    /// widest width over its edges (for display; the engine decides access per edge)
     pub width: f64,
     pub estimated: bool,
     pub edges: Vec<usize>,
-    /// total length of those edges, metres
+    /// total matched frontage over those edges, metres
     pub frontage: f64,
 }
 
@@ -153,10 +157,14 @@ pub(crate) fn detect(
                         let s = (t - tp) / (tq - tp);
                         dot(sub([p[0] + s * v[0], p[1] + s * v[1]], a), out)
                     };
-                    let offset = (off_at(lo) + off_at(hi)) / 2.0;
-                    if offset < -opts.inside_slack || offset > hw + opts.outside_slack {
+                    // keep only the stretch whose offset is in the band (offset is linear in t)
+                    let Some((lo, hi)) = clip_band(lo, hi, off_at(lo), off_at(hi), -opts.inside_slack, hw + opts.outside_slack) else {
+                        continue;
+                    };
+                    if hi - lo < 1e-6 {
                         continue;
                     }
+                    let offset = (off_at(lo) + off_at(hi)) / 2.0;
                     hits.push(Hit { feature: *k, lo, hi, offset, angle: sin.asin().to_degrees() });
                 }
             }
@@ -170,13 +178,18 @@ pub(crate) fn detect(
         for g in groups {
             let gh: Vec<&Hit> = hits.iter().filter(|h| roads[h.feature].road == g).collect();
             let covered = union_length(gh.iter().map(|h| (h.lo, h.hi)).collect());
+            let mut frontage = longest_run(gh.iter().map(|h| (h.lo, h.hi)).collect());
+            if frontage >= l - FULL_EDGE_TOL {
+                frontage = l; // the whole edge (lon/lat round trips leave micrometres)
+            }
             let coverage = (covered / l).min(1.0);
             if coverage < opts.min_coverage {
                 continue;
             }
             // which record gives name and width: among records running along at least half as
             // much of the edge as the best one (duplicates of the same stretch exist), prefer an
-            // official width, then the longer overlap, then the narrower road (conservative)
+            // official width, then the narrower road (conservative: a wider road raises the
+            // height plane and can open high-rise access)
             let mut per_feature: Vec<(usize, f64)> = vec![];
             for h in &gh {
                 match per_feature.iter_mut().find(|(k, _)| *k == h.feature) {
@@ -185,14 +198,15 @@ pub(crate) fn detect(
                 }
             }
             let top = per_feature.iter().map(|x| x.1).fold(0.0, f64::max);
-            let rank = |x: &(usize, f64)| {
-                let r = &roads[x.0];
-                (r.width_source.estimated(), -(x.1 * 10.0).round() as i64)
-            };
             let main = per_feature
                 .iter()
                 .filter(|x| x.1 >= 0.5 * top)
-                .min_by(|x, y| rank(x).cmp(&rank(y)).then(roads[x.0].width.total_cmp(&roads[y.0].width)))
+                .min_by(|x, y| {
+                    let (r, q) = (&roads[x.0], &roads[y.0]);
+                    (r.width_source.estimated().cmp(&q.width_source.estimated()))
+                        .then(r.width.total_cmp(&q.width))
+                        .then(y.1.total_cmp(&x.1))
+                })
                 .unwrap()
                 .0;
             let f = &roads[main];
@@ -218,6 +232,7 @@ pub(crate) fn detect(
                 estimated: f.width_source.estimated(),
                 centreline_offset: offset,
                 coverage,
+                frontage,
                 angle_deg: angle,
                 confidence,
             };
@@ -237,6 +252,28 @@ pub(crate) fn detect(
         edges.push(site_edge);
     }
 
+    // a road running into the plot is worth a warning even when it faces no edge (a road
+    // crossing the plot matches none: it is not parallel to some edges and on the inner side of
+    // the others)
+    for (k, lines) in &cands {
+        let road = roads[*k].road;
+        if warnings.iter().any(|w| matches!(w, SiteWarning::PlotOverlapsRoad { road: r, .. } if *r == road)) {
+            continue;
+        }
+        let mut hit: Option<(f64, usize)> = None;
+        for line in lines {
+            for w in line.windows(2) {
+                let inside = inside_length(w[0], w[1], local);
+                if inside > opts.inside_slack && hit.is_none_or(|h| inside > h.0) {
+                    hit = Some((inside, nearest_edge(w[0], w[1], local)));
+                }
+            }
+        }
+        if let Some((_, edge)) = hit {
+            warnings.push(SiteWarning::PlotOverlapsRoad { edge, road });
+        }
+    }
+
     let mut summaries: Vec<RoadSummary> = vec![];
     for e in &edges {
         let Some(m) = &e.road else { continue };
@@ -250,7 +287,7 @@ pub(crate) fn detect(
                     s.name = m.name.clone();
                 }
                 s.edges.push(e.index);
-                s.frontage += e.length;
+                s.frontage += m.frontage;
             }
             None => summaries.push(RoadSummary {
                 road: m.road,
@@ -258,7 +295,7 @@ pub(crate) fn detect(
                 width: m.width,
                 estimated: m.estimated,
                 edges: vec![e.index],
-                frontage: e.length,
+                frontage: m.frontage,
             }),
         }
     }
@@ -272,6 +309,85 @@ pub(crate) fn detect(
         }
     }
     (edges, summaries)
+}
+
+/// A matched stretch this close to the edge length is the whole edge, metres.
+const FULL_EDGE_TOL: f64 = 1e-3;
+
+/// The part of `lo..hi` where a linear function going from `f_lo` to `f_hi` stays in `min..=max`.
+fn clip_band(lo: f64, hi: f64, f_lo: f64, f_hi: f64, min: f64, max: f64) -> Option<(f64, f64)> {
+    let df = f_hi - f_lo;
+    if df.abs() < 1e-12 {
+        return (f_lo >= min && f_lo <= max).then_some((lo, hi));
+    }
+    // t where f = v
+    let at = |v: f64| lo + (v - f_lo) / df * (hi - lo);
+    let (t0, t1) = if df > 0.0 { (at(min), at(max)) } else { (at(max), at(min)) };
+    let (a, b) = (t0.max(lo), t1.min(hi));
+    (b > a).then_some((a, b))
+}
+
+/// Longest single stretch covered by a set of intervals (touching intervals join).
+fn longest_run(mut iv: Vec<(f64, f64)>) -> f64 {
+    iv.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut best: f64 = 0.0;
+    let mut cur: Option<(f64, f64)> = None;
+    for (lo, hi) in iv {
+        cur = match cur {
+            Some((clo, chi)) if lo <= chi + 1e-6 => Some((clo, chi.max(hi))),
+            _ => Some((lo, hi)),
+        };
+        if let Some((clo, chi)) = cur {
+            best = best.max(chi - clo);
+        }
+    }
+    best
+}
+
+/// Length of the segment `p q` inside the plot ring.
+fn inside_length(p: Pt, q: Pt, ring: &[Pt]) -> f64 {
+    let v = sub(q, p);
+    let lv = len(v);
+    if lv < 1e-9 {
+        return 0.0;
+    }
+    let n = ring.len();
+    let mut ts = vec![0.0, 1.0];
+    for i in 0..n {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        let e = sub(b, a);
+        let den = v[0] * e[1] - v[1] * e[0];
+        if den.abs() < 1e-12 {
+            continue;
+        }
+        let w = sub(a, p);
+        let t = (w[0] * e[1] - w[1] * e[0]) / den;
+        let u = (w[0] * v[1] - w[1] * v[0]) / den;
+        if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) {
+            ts.push(t);
+        }
+    }
+    ts.sort_by(f64::total_cmp);
+    ts.windows(2)
+        .filter(|w| {
+            let m = 0.5 * (w[0] + w[1]);
+            point_in_ring([p[0] + m * v[0], p[1] + m * v[1]], ring)
+        })
+        .map(|w| (w[1] - w[0]) * lv)
+        .sum()
+}
+
+/// The plot edge closest to the segment `p q` (0 distance when they cross).
+fn nearest_edge(p: Pt, q: Pt, ring: &[Pt]) -> usize {
+    let n = ring.len();
+    let d = |i: usize| {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        if engine::segments_touch(p, q, a, b) {
+            return 0.0;
+        }
+        engine::seg_dist(p, a, b).min(engine::seg_dist(q, a, b)).min(engine::seg_dist(a, p, q)).min(engine::seg_dist(b, p, q))
+    };
+    (0..n).min_by(|&i, &j| d(i).total_cmp(&d(j))).unwrap_or(0)
 }
 
 /// Total length covered by a set of intervals.
@@ -494,6 +610,79 @@ mod tests {
         assert!(m.estimated);
         assert!(s.warnings.contains(&SiteWarning::EstimatedRoadWidth { road: 5 }));
         assert!(s.warnings.contains(&SiteWarning::PlotOverlapsRoad { edge: 0, road: 5 }));
+    }
+
+    // ---------------- audit 2026-12-04 (designs and site) regressions ----------------
+
+    /// Finding 2: a 12 m road alongside only 10 m of the 30 m edge passes the 30% match, but is
+    /// only 10 m of frontage: no high-rise access (T-03 needs 12 m).
+    #[test]
+    fn audit_partial_match_carries_only_its_frontage() {
+        let d = data(vec![road(1, "", Some(12.0), &[&[[-50.0, -6.0], [10.0, -6.0]]])]);
+        let s = d.analyse(&plot(&RECT)).unwrap();
+        let m = s.edges[0].road.as_ref().expect("a third of the edge is matched");
+        assert!((m.coverage - 1.0 / 3.0).abs() < 1e-3);
+        assert!((m.frontage - 10.0).abs() < 1e-3);
+        assert!((s.roads[0].frontage - 10.0).abs() < 1e-3);
+        assert_eq!(s.engine_edges()[0], engine::Edge::road_part(1, 12.0, m.frontage));
+        let a = engine::analyse(&s.engine_input_with(engine::Zone::new("ย.9", 7.0, 0.045)), None).unwrap();
+        assert!(!a.highrise.allowed, "{:?}", a.highrise);
+        assert!((a.highrise.frontage - 10.0).abs() < 1e-3);
+        // the full edge on the same road keeps access
+        let d = data(vec![road(1, "", Some(12.0), &[&[[-50.0, -6.0], [80.0, -6.0]]])]);
+        let s = d.analyse(&plot(&RECT)).unwrap();
+        let a = engine::analyse(&s.engine_input_with(engine::Zone::new("ย.9", 7.0, 0.045)), None).unwrap();
+        assert!(a.highrise.allowed);
+    }
+
+    /// Finding 4: a skewed centreline whose average offset is in the band, but only about 27% of
+    /// it is, must not count its whole length.
+    #[test]
+    fn audit_segment_is_clipped_to_the_offset_band() {
+        let plot150 = [[0.0, 0.0], [150.0, 0.0], [150.0, 30.0], [0.0, 30.0]];
+        let d = data(vec![road(1, "", Some(12.0), &[&[[0.0, 20.0], [150.0, -25.0]]])]);
+        let s = d.analyse(&plot(&plot150)).unwrap();
+        // in the band (-1 m inside to 11 m out) from x = 63.3 to 103.3: 40 m of 150 m, under 30%
+        assert!(s.edges[0].road.is_none(), "{:?}", s.edges[0].road);
+        // with the threshold lowered, the coverage is the clipped share
+        let opts = DetectOptions { min_coverage: 0.1, ..Default::default() };
+        let s = d.analyse_with(&plot(&plot150), &opts).unwrap();
+        let m = s.edges[0].road.as_ref().unwrap();
+        assert!((m.coverage - 40.0 / 150.0).abs() < 1e-3, "{}", m.coverage);
+        assert!((m.frontage - 40.0).abs() < 0.5, "{}", m.frontage);
+    }
+
+    /// Finding 5: among official duplicates, the narrower width wins even when the wider record
+    /// runs along a little more of the edge.
+    #[test]
+    fn audit_duplicates_prefer_narrower_over_longer() {
+        let mut roads = vec![
+            road(1, "ก", Some(12.0), &[&[[-10.0, -5.0], [40.0, -5.0]]]),
+            road(2, "ก", Some(9.0), &[&[[1.0, -5.0], [29.0, -5.0]]]),
+        ];
+        for r in &mut roads {
+            r.road = 1;
+        }
+        let s = data(roads).analyse(&plot(&RECT)).unwrap();
+        let m = s.edges[0].road.as_ref().unwrap();
+        assert_eq!((m.feature, m.width), (2, 9.0));
+    }
+
+    /// Finding 7: a road running through the plot warns even though it faces no edge.
+    #[test]
+    fn audit_road_through_the_plot_warns() {
+        let d = data(vec![road(4, "", Some(6.0), &[&[[15.0, -50.0], [15.0, 70.0]]])]);
+        let s = d.analyse(&plot(&RECT)).unwrap();
+        assert!(s.road_edges().is_empty());
+        assert!(
+            s.warnings.iter().any(|w| matches!(w, SiteWarning::PlotOverlapsRoad { road: 4, .. })),
+            "{:?}",
+            s.warnings
+        );
+        // a road running past outside the plot does not
+        let d = data(vec![road(4, "", Some(6.0), &[&[[40.0, -50.0], [40.0, 70.0]]])]);
+        let s = d.analyse(&plot(&RECT)).unwrap();
+        assert!(!s.warnings.iter().any(|w| matches!(w, SiteWarning::PlotOverlapsRoad { .. })));
     }
 
     #[test]

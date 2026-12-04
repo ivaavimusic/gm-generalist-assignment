@@ -158,7 +158,8 @@ impl Envelope {
                 .iter()
                 .filter(|l| match l.beyond {
                     None => true,
-                    Some(b) => lines.iter().position(|o| o.same(&b)).is_some_and(|k| mask & (1 << k) != 0),
+                    // a line past MAX_DOMAINS is dropped: its limit then applies everywhere (safe side)
+                    Some(b) => lines.iter().position(|o| o.same(&b)).is_none_or(|k| mask & (1 << k) != 0),
                 })
                 .copied()
                 .collect();

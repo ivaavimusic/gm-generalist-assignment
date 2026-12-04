@@ -221,7 +221,9 @@ fn zone_sweep_over_demo_area() {
                 None => none += 1,
                 Some(z) => {
                     *by_code.entry(z.code.clone()).or_insert(0) += 1;
-                    let min_far = s.zones.iter().filter(|z| z.share >= 0.001).map(|z| z.zone.far).fold(f64::MAX, f64::min);
+                    // any crossing over a 1 mm sliver along the outline (100 m here) counts (audit 2026-12-04 finding 6)
+                    let min_share = 1e-3 * 100.0 / 625.0;
+                    let min_far = s.zones.iter().filter(|z| z.share > min_share).map(|z| z.zone.far).fold(f64::MAX, f64::min);
                     assert_eq!(z.far, min_far);
                 }
             }

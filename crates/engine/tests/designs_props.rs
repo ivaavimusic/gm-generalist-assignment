@@ -18,7 +18,7 @@ fn site_strategy() -> impl Strategy<Value = (Vec<Pt>, Vec<Edge>, Zone, Option<us
         (
             proptest::collection::vec(0.0f64..1.0, n),
             proptest::collection::vec(15.0f64..60.0, n),
-            proptest::collection::vec((0u8..4, 3.0f64..36.0), n),
+            proptest::collection::vec((0u8..5, 3.0f64..36.0), n),
             0u8..3,
             proptest::option::of(0usize..n),
             any::<bool>(),
@@ -29,6 +29,8 @@ fn site_strategy() -> impl Strategy<Value = (Vec<Pt>, Vec<Edge>, Zone, Option<us
                     .map(|(k, w)| match k {
                         0 => Edge::road(1, w),
                         1 => Edge::road(2, w * 0.6),
+                        // a road along only part of the edge (map matching)
+                        2 => Edge::road_part(1, w, w * 0.5),
                         _ => Edge::Neighbour,
                     })
                     .collect();
@@ -73,31 +75,35 @@ proptest! {
             prop_assert!(failed.is_empty(), "{:?} failed {:?}", d.strategy, failed);
             prop_assert!(!d.floors.is_empty());
 
-            // floor areas add up, and each is its outline's area
+            // reported floor areas add up; each is its outline's exact area cut down to the 0.01
             let sum: f64 = d.floors.iter().map(|f| f.area).sum();
             prop_assert!((sum - d.gfa).abs() < 1e-6, "sum {} gfa {}", sum, d.gfa);
             for f in &d.floors {
-                prop_assert!((f.area - multi_area(&f.outline)).abs() <= 0.0051);
+                let exact = multi_area(&f.outline);
+                prop_assert!((f.exact - exact).abs() < 1e-9);
+                prop_assert!(f.area <= exact + 1e-9 && exact - f.area < 0.0101, "reported {} exact {}", f.area, exact);
             }
+            // limits and the class are decided on the exact area (audit 2026-12-04 finding 1)
+            let gfa: f64 = d.floors.iter().map(|f| f.exact).sum();
 
             // the class is the one the finished design falls under, and its caps hold
-            let want = if d.height >= 23.0 || d.gfa >= 10_000.0 { HeightClass::High } else { HeightClass::for_height(d.height) };
+            let want = if d.height >= 23.0 || gfa >= 10_000.0 { HeightClass::High } else { HeightClass::for_height(d.height) };
             prop_assert_eq!(d.class, want);
             let env = a.envelope(d.class);
             prop_assert!(env.is_some(), "{:?} has no envelope", d.class);
             let env = env.unwrap();
             if env.caps.max_gfa_exclusive {
-                prop_assert!(d.gfa < env.caps.max_gfa);
+                prop_assert!(gfa < env.caps.max_gfa);
             } else {
-                prop_assert!(d.gfa <= env.caps.max_gfa + 1e-6);
+                prop_assert!(gfa <= env.caps.max_gfa + 1e-6);
             }
-            prop_assert!(d.gfa <= zone.far * a.plot.area + 1e-6);
+            prop_assert!(gfa <= zone.far * a.plot.area + 1e-6);
             if (zone.code == "ย.7") && !station {
                 // the size gate opens only with 30 m of frontage on a 30 m road
                 let wide = a.edges.iter().any(|e| matches!(e, Edge::Road { width, .. } if *width >= 30.0));
-                if !wide { prop_assert!(d.gfa <= 10_000.0 + 1e-6); }
+                if !wide { prop_assert!(gfa <= 10_000.0 + 1e-6); }
             }
-            prop_assert!(d.open_space + 1e-6 >= (zone.osr * d.gfa).max(0.3 * a.plot.area));
+            prop_assert!(d.open_space + 1e-6 >= (zone.osr * gfa).max(0.3 * a.plot.area));
 
             // floors stack without gaps at 3.0 or 4.5 m
             let mut z = 0.0;

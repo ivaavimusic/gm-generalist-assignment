@@ -67,8 +67,8 @@ proptest! {
         let pm: Multi = vec![vec![p.ring.clone()]];
         prop_assert!(multi_area(&difference(&reg, &pm)) < 1e-4);
         let n = p.ring.len();
-        for s in &reg { for r in s { for q in r { for i in 0..n {
-            prop_assert!(seg_dist(*q, p.ring[i], p.ring[(i + 1) % n]) >= d[i] - 1e-4, "vertex {:?} edge {}", q, i);
+        for s in &reg { for r in s { for q in r { for (i, di) in d.iter().enumerate() {
+            prop_assert!(seg_dist(*q, p.ring[i], p.ring[(i + 1) % n]) >= di - 1e-4, "vertex {:?} edge {}", q, i);
         } } } }
         for gx in 0..45 { for gy in 0..45 {
             let q = [5.0 + gx as f64 * 2.0, 5.0 + gy as f64 * 2.0];

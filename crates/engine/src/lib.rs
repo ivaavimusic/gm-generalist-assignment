@@ -35,13 +35,24 @@ use serde::{Deserialize, Serialize};
 pub enum Edge {
     Neighbour,
     /// A public road. `road` groups edges on the same road; `width` is the distance from this
-    /// edge to the far edge of the road (right of way), in metres.
-    Road { road: u32, width: f64 },
+    /// edge to the far edge of the road (right of way), in metres. `frontage` is how many metres
+    /// of this edge actually run along the road, as one continuous stretch (map matching can find
+    /// a road along only part of an edge); `None` means the whole edge.
+    Road {
+        road: u32,
+        width: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frontage: Option<f64>,
+    },
 }
 
 impl Edge {
     pub fn road(road: u32, width: f64) -> Self {
-        Edge::Road { road, width }
+        Edge::Road { road, width, frontage: None }
+    }
+    /// A road along only `frontage` metres of the edge (one continuous stretch).
+    pub fn road_part(road: u32, width: f64, frontage: f64) -> Self {
+        Edge::Road { road, width, frontage: Some(frontage) }
     }
     fn road_width(&self) -> Option<f64> {
         match self {
@@ -112,7 +123,7 @@ struct RoadGroup {
 fn road_groups(edges: &[Edge]) -> Vec<RoadGroup> {
     let mut groups: Vec<RoadGroup> = vec![];
     for (i, e) in edges.iter().enumerate() {
-        if let Edge::Road { road, width } = *e {
+        if let Edge::Road { road, width, .. } = *e {
             match groups.iter_mut().find(|g| g.road == road) {
                 Some(g) => {
                     g.width = g.width.max(width);
@@ -125,18 +136,33 @@ fn road_groups(edges: &[Edge]) -> Vec<RoadGroup> {
     groups
 }
 
+/// Metres of road an edge carries: its matched frontage, at most its length (T-03).
+fn edge_frontage(e: &Edge, length: f64) -> f64 {
+    match e {
+        Edge::Road { frontage: Some(f), .. } => f.clamp(0.0, length),
+        _ => length,
+    }
+}
+
 /// Longest continuous frontage on one road where every edge is at least `min_width` wide.
-/// Returns (road, length, narrowest width in that run).
+/// Returns (road, length, narrowest width in that run). An edge whose road runs along only part
+/// of it (`frontage` under its length) counts only that part, and does not join its neighbours:
+/// where along the edge the road runs is not known, so the stretch may not reach the corner.
 pub(crate) fn best_frontage(ring: &[Pt], edges: &[Edge], min_width: f64) -> Option<(u32, f64, f64)> {
     let n = ring.len();
     let qual = |i: usize| match edges[i] {
-        Edge::Road { road, width } if width >= min_width => Some((road, width)),
+        Edge::Road { road, width, .. } if width >= min_width => Some((road, width)),
         _ => None,
     };
     let elen = |i: usize| len(sub(ring[(i + 1) % n], ring[i]));
-    let continues = |i: usize| match (qual(i), qual((i + n - 1) % n)) {
-        (Some((r, _)), Some((q, _))) => r == q,
-        _ => false,
+    let front = |i: usize| edge_frontage(&edges[i], elen(i));
+    let partial = |i: usize| front(i) < elen(i) - FRONTAGE_TOL;
+    let continues = |i: usize| {
+        let j = (i + n - 1) % n;
+        match (qual(i), qual(j)) {
+            (Some((r, _)), Some((q, _))) => r == q && !partial(i) && !partial(j),
+            _ => false,
+        }
     };
     let Some(start) = (0..n).find(|&i| !continues(i)) else {
         // the whole boundary is one qualifying road
@@ -151,8 +177,8 @@ pub(crate) fn best_frontage(ring: &[Pt], edges: &[Edge], min_width: f64) -> Opti
         match qual(i) {
             Some((road, w)) => {
                 cur = match cur {
-                    Some((r, l, mw)) if r == road && continues(i) => Some((r, l + elen(i), mw.min(w))),
-                    _ => Some((road, elen(i), w)),
+                    Some((r, l, mw)) if r == road && continues(i) => Some((r, l + front(i), mw.min(w))),
+                    _ => Some((road, front(i), w)),
                 };
             }
             None => cur = None,
@@ -166,6 +192,9 @@ pub(crate) fn best_frontage(ring: &[Pt], edges: &[Edge], min_width: f64) -> Opti
     best
 }
 
+/// A matched frontage this close to the edge length counts as the whole edge (map rounding).
+const FRONTAGE_TOL: f64 = 0.01;
+
 fn seg_seg_dist(a: Pt, b: Pt, c: Pt, d: Pt) -> f64 {
     if segments_touch(a, b, c, d) {
         return 0.0;
@@ -178,12 +207,46 @@ fn inward_normal(a: Pt, b: Pt) -> Pt {
     [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
 }
 
+/// Where a narrow road edge's plane applies again under the wider-road rule (H-04): beyond
+/// 60 m from the wider road, measured along the narrow road. At a corner (the two edge lines
+/// cross at more than `CORNER_MIN_ANGLE`) the line is square to the narrow edge, 60 m along it
+/// from the point where its line meets the wider road's edge line. Two near-parallel roads
+/// (H-03) have no length along each other, so there the line is parallel to the wider road,
+/// 60 m in from it.
+fn beyond_wider(narrow: (Pt, Pt), wide: (Pt, Pt)) -> Beyond {
+    let (a, b) = wide;
+    let nh = inward_normal(a, b);
+    let (p, q) = narrow;
+    let l = len(sub(q, p));
+    let mut u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    let w = sub(b, a);
+    let lw = len(w);
+    let cross = u[0] * w[1] - u[1] * w[0];
+    if cross.abs() / lw < CORNER_MIN_ANGLE.to_radians().sin() {
+        return Beyond { n: nh, c: WIDER_ROAD_RANGE + dot(nh, a) };
+    }
+    // corner X: p + t u on the wide edge's line  <=>  nh . (p + t u - a) = 0
+    let t = -dot(nh, sub(p, a)) / dot(nh, u);
+    let x = [p[0] + t * u[0], p[1] + t * u[1]];
+    // measure away from the corner, towards the narrow edge's middle
+    let mid = [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0];
+    if dot(sub(mid, x), u) < 0.0 {
+        u = [-u[0], -u[1]];
+    }
+    Beyond { n: u, c: WIDER_ROAD_RANGE + dot(u, x) }
+}
+
+/// Smallest angle between a narrow and a wider road edge that makes a corner (H-04) rather than
+/// two roads side by side (H-03), degrees.
+const CORNER_MIN_ANGLE: f64 = 30.0;
+
 /// Road height planes (H-02), one per road edge, using that edge's own width.
 /// Where a narrower road meets a wider one at a corner or lies within 60 m of it, the wider road
 /// may be used (H-03, H-04), but only for 60 m along the narrower road: the narrower road's
-/// planes are switched off within 60 m of the wider road and apply again beyond it. The wider
-/// plane is the higher one wherever the narrower road is the nearest, so this is exact there.
-/// Roads not covered by that rule all apply and the lowest governs (conservative, see DECISIONS.md).
+/// planes are switched off within that length and apply again beyond it (see [`beyond_wider`]).
+/// The wider plane is the higher one wherever the narrower road is the nearest, so this is exact
+/// there. Roads not covered by that rule all apply and the lowest governs (conservative, see
+/// DECISIONS.md).
 fn road_limits(ring: &[Pt], edges: &[Edge], groups: &[RoadGroup]) -> Vec<Limit> {
     let n = ring.len();
     let edge = |i: usize| (ring[i], ring[(i + 1) % n]);
@@ -211,11 +274,6 @@ fn road_limits(ring: &[Pt], edges: &[Edge], groups: &[RoadGroup]) -> Vec<Limit> 
                 (d <= WIDER_ROAD_RANGE).then_some((h.width, j))
             })
             .max_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
-        let beyond = wider.map(|(_, j)| {
-            let (a, b) = edge(j);
-            let nh = inward_normal(a, b);
-            Beyond { n: nh, c: WIDER_ROAD_RANGE + dot(nh, a) }
-        });
         for &i in &g.edges {
             let width = edges[i].road_width().unwrap_or(g.width);
             let (a, b) = edge(i);
@@ -225,7 +283,7 @@ fn road_limits(ring: &[Pt], edges: &[Edge], groups: &[RoadGroup]) -> Vec<Limit> 
                 c0: k * (width - dot(a, nrm)),
                 g: [k * nrm[0], k * nrm[1]],
                 floor: k * width,
-                beyond,
+                beyond: wider.map(|(_, j)| beyond_wider((a, b), edge(j))),
                 source: LimitSource::Road { road: g.road, width },
             });
         }

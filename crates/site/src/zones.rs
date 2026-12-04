@@ -88,6 +88,9 @@ fn outline_gap(plot: &[Pt], rings: &[Ring]) -> f64 {
     best
 }
 
+/// Outline precision for zone crossings, metres.
+const ZONE_PRECISION: f64 = 1e-3;
+
 pub(crate) fn lookup(
     zones: &[ZoneFeature],
     frame: &LocalFrame,
@@ -123,7 +126,11 @@ pub(crate) fn lookup(
     }
     shares.sort_by(|a, b| b.share.total_cmp(&a.share));
 
-    let inside: Vec<&ZoneShare> = shares.iter().filter(|s| s.share >= opts.min_zone_share).collect();
+    // any crossing larger than the outline's precision (a 1 mm sliver along the whole outline)
+    // counts: the stricter zone governs even when only a sliver of the plot is in it
+    let perimeter: f64 = (0..local.len()).map(|i| engine::len(engine::sub(local[(i + 1) % local.len()], local[i]))).sum();
+    let min_share = ZONE_PRECISION * perimeter / plot_area;
+    let inside: Vec<&ZoneShare> = shares.iter().filter(|s| s.share > min_share).collect();
     let total: f64 = shares.iter().map(|s| s.share).sum();
     // stricter zone: lowest FAR, then highest OSR, then the larger share
     let governing = inside
@@ -297,5 +304,18 @@ mod tests {
             regulation_far: 7.0,
             regulation_osr: 0.045
         }));
+    }
+
+    /// Audit 2026-12-04 finding 6: a 100 x 20 m plot with its last 0.09 m in a FAR 5 zone (0.09%
+    /// of the plot, under the 0.1% warning share) still takes the stricter zone.
+    #[test]
+    fn audit_sliver_in_a_stricter_zone_governs() {
+        let s = west_east().analyse(&plot(&sq(0.09, 0.0, 100.09, 20.0))).unwrap();
+        assert_eq!(s.zone.as_ref().unwrap().code, "ย.7");
+        assert_eq!(s.engine_zone().unwrap().far, 5.0);
+        assert!(s.warnings.iter().any(|w| matches!(w, SiteWarning::CrossesZoneBoundary { used, .. } if used == "ย.7-16")));
+        // a plot that only touches the boundary stays in its own zone
+        let s = west_east().analyse(&plot(&sq(0.0, 0.0, 100.0, 20.0))).unwrap();
+        assert_eq!(s.zone.as_ref().unwrap().code, "ย.10");
     }
 }

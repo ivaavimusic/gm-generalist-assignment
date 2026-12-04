@@ -293,6 +293,7 @@ dependencies = [
  "i_overlay",
  "proptest",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -59,8 +59,10 @@ fn rectangle_on_main_road() {
     let b = fit(&out[1]);
     all_pass(b);
     assert_eq!(b.class, HeightClass::High);
+    // reported floors are cut down to the 0.01 below their exact area (audit 2026-12-04 finding 1),
+    // and the overlay's fixed precision can put a 479.99 m² plate a hair under it
     assert!(b.floors[..17].iter().all(|f| close(f.area, 479.99, 0.011)));
-    assert!(close(b.gfa, 8399.99, 0.011));
+    assert!(close(b.gfa, 8399.99, 0.2) && b.gfa <= 8400.0, "{}", b.gfa);
     assert!(close(b.height, 54.0, 1e-9));
     assert!(b.open_space > a.open_space);
 
@@ -92,7 +94,7 @@ fn l_shape_on_soi() {
     all_pass(a);
     assert_eq!(a.class, HeightClass::Mid);
     assert_eq!(a.floors.len(), 5);
-    assert!(close(a.gfa, 5.0 * 1994.99, 0.05), "{}", a.gfa);
+    assert!(close(a.gfa, 5.0 * 1994.99, 0.1), "{}", a.gfa);
     assert!(a.gfa < 10_000.0);
     assert!(a.open_space >= 855.0 - 1e-6);
     assert_eq!(a.stopped_by, Stop::FloorAreaCap);
