@@ -37,6 +37,9 @@ Then continue down the build order in `docs/PROGRESS.md` and tick items there.
 - Do not use or open the other candidate's public repo for this brief (see `DECISIONS.md`).
 - Commit and push at least every 30 minutes. Work in `~/wt/` for any scratch clones, never `/tmp`.
 
+## Transcripts
+- Session 1 (start, research, planning) is exported to `transcripts/01-start-research-planning.txt` (readable) and `.raw.jsonl` (raw). The folder is git-ignored because it holds personal details. Publishing it (repo, gist or drive link) is the founder's call at submission.
+
 ## Submission reminders (founder's part)
 - Parts 3, 5 and 7 of the doc are the founder's own writing. The agent can review and submit, not author.
 - Part 4 wants the raw transcripts of the first sessions (the start, research and planning), not coding sessions. The research-and-planning session that wrote this file is the first one.
