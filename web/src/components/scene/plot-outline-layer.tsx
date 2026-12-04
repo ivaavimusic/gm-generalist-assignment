@@ -48,9 +48,12 @@ export function PlotOutlineLayer({ analysis, visible = true }: Props) {
       before,
     );
     return () => {
-      if (!map.style) return;
-      for (const id of [PLOT_LAYER.ring, PLOT_LAYER.road]) if (map.getLayer(id)) map.removeLayer(id);
-      if (map.getSource(PLOT_LAYER.source)) map.removeSource(PLOT_LAYER.source);
+      try {
+        for (const id of [PLOT_LAYER.ring, PLOT_LAYER.road]) if (map.getLayer(id)) map.removeLayer(id);
+        if (map.getSource(PLOT_LAYER.source)) map.removeSource(PLOT_LAYER.source);
+      } catch {
+        // the map was removed first
+      }
     };
   }, [map]);
 

@@ -142,7 +142,11 @@ class SceneHost {
 
   dispose() {
     this.map.off("styledata", this.attach);
-    if (this.map.style && this.map.getLayer(SCENE_LAYER_ID)) this.map.removeLayer(SCENE_LAYER_ID);
+    try {
+      if (this.map.style && this.map.getLayer(SCENE_LAYER_ID)) this.map.removeLayer(SCENE_LAYER_ID);
+    } catch {
+      // the map itself was removed first; its context and layers are gone already
+    }
     this.renderer?.dispose();
     this.renderer = null;
   }
@@ -150,13 +154,13 @@ class SceneHost {
 
 const hosts = new WeakMap<MapLibreMap, SceneHost>();
 
-async function acquireHost(map: MapLibreMap): Promise<SceneHost> {
+let mercator: Promise<MercatorCoordinateCtor> | null = null;
+
+/** Get or make the host synchronously, so no release can slip in between getting it and using it. */
+function hostFor(map: MapLibreMap, Mercator: MercatorCoordinateCtor): SceneHost {
   let h = hosts.get(map);
-  if (h) return h;
-  const { MercatorCoordinate } = await import("maplibre-gl");
-  h = hosts.get(map); // another caller may have won the race while we awaited
   if (!h) {
-    h = new SceneHost(map, MercatorCoordinate);
+    h = new SceneHost(map, Mercator);
     hosts.set(map, h);
   }
   return h;
@@ -378,7 +382,9 @@ export class MeshObject {
 }
 
 export async function createMeshObject(map: MapLibreMap): Promise<MeshObject> {
-  return new MeshObject(await acquireHost(map));
+  mercator ??= import("maplibre-gl").then((m) => m.MercatorCoordinate);
+  const Mercator = await mercator;
+  return new MeshObject(hostFor(map, Mercator));
 }
 
 // ---------------------------------------------------------------- helpers
