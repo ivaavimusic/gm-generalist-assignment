@@ -70,6 +70,9 @@ pub(crate) struct LiveInput {
     pub entry: Option<usize>,
     #[serde(default)]
     pub bounds: Option<Vec<LonLat>>,
+    /// rules left out of the allowed space, for exploring only (default none)
+    #[serde(default)]
+    pub disabled_rules: Vec<engine::EnvelopeRule>,
 }
 
 #[derive(Serialize, Clone, Copy, PartialEq, Debug)]
@@ -185,7 +188,8 @@ struct SiteErr<'a> {
 
 /// Find the roads and zone, merge the user's choices, run the analysis. Input: `plot`,
 /// `overrides` (one per edge, null to use the data), `zone` (null to use the data),
-/// `fallback_zone`, `entry`, `bounds`. Output: `{ ok, site, input, analysis }` where `input` is
+/// `fallback_zone`, `entry`, `bounds`, `disabled_rules` (rules left out of the allowed space, to
+/// explore; `input` never carries it, so designs run from it follow every rule). Output: `{ ok, site, input, analysis }` where `input` is
 /// what the analysis ran with (pass it to `designs_json`) and `analysis` is `analyse_json`'s reply.
 #[wasm_bindgen]
 pub fn live_json(input: &str) -> String {
@@ -207,6 +211,7 @@ pub(crate) fn live(inp: &LiveInput) -> String {
         bounds: res.bounds.clone(),
         entry_edge: None,
         near_station: false,
+        disabled_rules: inp.disabled_rules.clone(),
     };
     let analysis = match prepare_input(ainp) {
         Ok((_, frame, a)) => {
@@ -326,6 +331,26 @@ mod tests {
         assert_eq!(v["ok"], true);
         assert_eq!(v["site"]["ok"], false);
         assert_eq!(v["analysis"]["ok"], false);
+    }
+
+    #[test]
+    fn disabled_rules_change_only_the_allowed_space() {
+        load();
+        let base = live_str("");
+        assert_eq!(live_str(r#","disabled_rules":[]"#), base, "an empty list is today's result");
+        let v = live_str(r#","disabled_rules":["road_plane","road_setback"]"#);
+        assert_eq!(v["input"], base["input"], "the input passed to designs carries no toggles");
+        assert!(v["input"].get("disabled_rules").is_none());
+        let high = |v: &serde_json::Value| v["analysis"]["envelopes"].as_array().unwrap().iter().find(|e| e["class"] == "high").unwrap().clone();
+        let (on, off) = (high(&base), high(&v));
+        assert!(off["max_height"].as_f64().unwrap() > on["max_height"].as_f64().unwrap());
+        assert!(off["footprint_area"].as_f64().unwrap() > on["footprint_area"].as_f64().unwrap());
+        assert_eq!(off["limits"][0]["source"]["kind"], "no_limit");
+        assert_eq!(off["max_gfa"], on["max_gfa"]);
+        // designs ignore the toggles even when handed them
+        let mut inp = base["input"].clone();
+        inp["disabled_rules"] = serde_json::json!(["road_plane", "road_setback", "neighbour_setback", "height_cap", "corner_cut"]);
+        assert_eq!(crate::designs_json(&inp.to_string()), crate::designs_json(&base["input"].to_string()));
     }
 
     #[test]

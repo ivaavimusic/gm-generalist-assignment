@@ -71,7 +71,8 @@ export function engine_version() {
 /**
  * Find the roads and zone, merge the user's choices, run the analysis. Input: `plot`,
  * `overrides` (one per edge, null to use the data), `zone` (null to use the data),
- * `fallback_zone`, `entry`, `bounds`. Output: `{ ok, site, input, analysis }` where `input` is
+ * `fallback_zone`, `entry`, `bounds`, `disabled_rules` (rules left out of the allowed space, to
+ * explore; `input` never carries it, so designs run from it follow every rule). Output: `{ ok, site, input, analysis }` where `input` is
  * what the analysis ran with (pass it to `designs_json`) and `analysis` is `analyse_json`'s reply.
  * @param {string} input
  * @returns {string}

@@ -15,6 +15,8 @@ pub enum LimitSource {
     Road { road: u32, width: f64 },
     /// the height class cap (9 m, under 23 m)
     ClassCap,
+    /// no rule limits the height (rules switched off to explore): drawn cut off here
+    NoLimit,
 }
 
 /// A vertical face where the height limit steps down along a `Beyond` line.

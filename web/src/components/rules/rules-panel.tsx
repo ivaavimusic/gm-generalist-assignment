@@ -9,6 +9,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveAnalysisContext } from "@/components/draw";
 import type { HeightClass } from "@/lib/engine";
 import { CLASS_LABEL, defaultClass, ruleRows } from "./rules-data";
+import { RuleToggles } from "./rule-toggles";
 import { useView } from "./view-context";
 
 /** The rules that apply to the current plot, for one building size, each with its source. */
@@ -64,6 +65,7 @@ export function RulesPanel() {
             </div>
           ))}
         </dl>
+        <RuleToggles analysis={result} env={env} />
       </CollapsibleContent>
     </Collapsible>
   );

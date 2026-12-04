@@ -293,6 +293,74 @@ fn road_limits(ring: &[Pt], edges: &[Edge], groups: &[RoadGroup]) -> Vec<Limit> 
 
 /// Full analysis of a site: validation, then the allowed space and caps for each height class.
 pub fn analyse(input: &SiteInput, bounds: Option<&[Pt]>) -> Result<Analysis, PlotError> {
+    analyse_with(input, bounds, &RuleSet::default())
+}
+
+/// A rule that shapes the allowed space and can be switched off to explore what it takes away.
+/// Only for looking: designs and checklists always use every rule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EnvelopeRule {
+    /// S-02 to S-04, S-09, S-10 on road edges
+    RoadSetback,
+    /// S-06, S-07, S-10 on neighbour edges
+    NeighbourSetback,
+    /// S-05 corner cut where two roads meet
+    CornerCut,
+    /// H-02 to H-04 road height planes
+    RoadPlane,
+    /// the height cap of the size class (9 m, under 23 m)
+    HeightCap,
+}
+
+/// Which envelope rules are on. Default: all of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RuleSet {
+    pub road_setback: bool,
+    pub neighbour_setback: bool,
+    pub corner_cut: bool,
+    pub road_plane: bool,
+    pub height_cap: bool,
+}
+
+impl Default for RuleSet {
+    fn default() -> Self {
+        RuleSet { road_setback: true, neighbour_setback: true, corner_cut: true, road_plane: true, height_cap: true }
+    }
+}
+
+impl RuleSet {
+    /// Every rule on except those listed.
+    pub fn without(off: &[EnvelopeRule]) -> Self {
+        let mut s = RuleSet::default();
+        for r in off {
+            match r {
+                EnvelopeRule::RoadSetback => s.road_setback = false,
+                EnvelopeRule::NeighbourSetback => s.neighbour_setback = false,
+                EnvelopeRule::CornerCut => s.corner_cut = false,
+                EnvelopeRule::RoadPlane => s.road_plane = false,
+                EnvelopeRule::HeightCap => s.height_cap = false,
+            }
+        }
+        s
+    }
+}
+
+/// With no height rule left, the allowed space is drawn cut off at this many times the full-rules
+/// top, and at least `OPEN_SKY_MIN` metres above it.
+pub const OPEN_SKY_RATIO: f64 = 1.5;
+pub const OPEN_SKY_MIN: f64 = 20.0;
+
+/// Highest point drawn for an allowed space: the top of its mesh. Unlike [`Envelope::max_height`]
+/// this takes the high side of a step (H-04), where overlay rounding can put a vertex on the line.
+pub fn full_top(env: &Envelope) -> f64 {
+    let m = envelope_mesh(env);
+    m.positions.chunks(3).map(|v| v[2] as f64).filter(|z| z.is_finite()).fold(0.0, f64::max)
+}
+
+/// [`analyse`] with only the rules in `rules` shaping the allowed space (to see what a rule takes
+/// away). Validation, high-rise access and the floor area and open space caps are unchanged.
+pub fn analyse_with(input: &SiteInput, bounds: Option<&[Pt]>, rules: &RuleSet) -> Result<Analysis, PlotError> {
     let plot = validate_plot(&input.plot, bounds)?;
     let n = plot.ring.len();
     if input.edges.len() != n {
@@ -324,24 +392,45 @@ pub fn analyse(input: &SiteInput, bounds: Option<&[Pt]>) -> Result<Analysis, Plo
     let widths: Vec<f64> = edges.iter().map(|e| e.road_width().unwrap_or(0.0)).collect();
     let cuts = chamfers(&plot.ring, &is_road, &widths);
     let roads = road_limits(&plot.ring, &edges, &groups);
+    let all_on = RuleSet::default();
+    // one class's allowed space with the rules in `on`
+    let build = |class: HeightClass, on: &RuleSet| {
+        let d: Vec<f64> = edges
+            .iter()
+            .map(|e| match e {
+                Edge::Road { .. } if !on.road_setback => 0.0,
+                Edge::Road { width, .. } => road_setback(*width, class),
+                Edge::Neighbour if !on.neighbour_setback => 0.0,
+                Edge::Neighbour => neighbour_setback(class),
+            })
+            .collect();
+        let footprint = setback(&plot.ring, &d, if on.corner_cut { &cuts } else { &[] });
+        let mut limits = if on.road_plane { roads.clone() } else { vec![] };
+        let cap = class.max_height();
+        if cap.is_finite() && on.height_cap {
+            limits.push(Limit { c0: cap, g: [0.0, 0.0], floor: f64::NEG_INFINITY, beyond: None, source: LimitSource::ClassCap });
+        }
+        (d, footprint, limits)
+    };
 
     let mut envelopes = vec![];
     for class in HeightClass::ALL {
         if class == HeightClass::High && !highrise.allowed {
             continue;
         }
-        let d: Vec<f64> = edges
-            .iter()
-            .map(|e| match e {
-                Edge::Road { width, .. } => road_setback(*width, class),
-                Edge::Neighbour => neighbour_setback(class),
-            })
-            .collect();
-        let footprint = setback(&plot.ring, &d, &cuts);
-        let mut limits = roads.clone();
-        let cap = class.max_height();
-        if cap.is_finite() {
-            limits.push(Limit { c0: cap, g: [0.0, 0.0], floor: f64::NEG_INFINITY, beyond: None, source: LimitSource::ClassCap });
+        let (d, footprint, mut limits) = build(class, rules);
+        if limits.is_empty() && *rules != all_on {
+            // nothing left limits the height: draw it cut off well above the full-rules top
+            let (d0, f0, l0) = build(class, &all_on);
+            let full = Envelope::new(class, d0, f0, l0, Caps::new(plot.area, &input.zone, class, highrise.allows_over_30000));
+            let top = full_top(&full);
+            limits.push(Limit {
+                c0: (top * OPEN_SKY_RATIO).max(top + OPEN_SKY_MIN),
+                g: [0.0, 0.0],
+                floor: f64::NEG_INFINITY,
+                beyond: None,
+                source: LimitSource::NoLimit,
+            });
         }
         if footprint.is_empty() {
             warnings.push(Warning::EmptyEnvelope { class });

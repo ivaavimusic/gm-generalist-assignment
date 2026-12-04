@@ -24,6 +24,10 @@ pub(crate) struct Input {
     /// designs only: plot within 500 m of a mass-transit station
     #[serde(default)]
     near_station: bool,
+    /// analysis only, for exploring: rules left out of the allowed space (default none).
+    /// Designs ignore it and always follow every rule.
+    #[serde(default)]
+    disabled_rules: Vec<EnvelopeRule>,
 }
 
 #[derive(Serialize)]
@@ -66,6 +70,13 @@ fn prepare(input: &str) -> Result<(Input, LocalFrame, Analysis), String> {
     prepare_input(inp)
 }
 
+/// Parse the input and run the analysis with every rule on, whatever `disabled_rules` says.
+fn prepare_all_rules(input: &str) -> Result<(Input, LocalFrame, Analysis), String> {
+    let mut inp: Input = serde_json::from_str(input).map_err(|e| err("bad_input", &e.to_string()))?;
+    inp.disabled_rules.clear();
+    prepare_input(inp)
+}
+
 /// Run the analysis on a parsed input. Err is the JSON error reply.
 pub(crate) fn prepare_input(inp: Input) -> Result<(Input, LocalFrame, Analysis), String> {
     if inp.plot.is_empty() {
@@ -78,7 +89,7 @@ pub(crate) fn prepare_input(inp: Input) -> Result<(Input, LocalFrame, Analysis),
     let plot: Vec<Pt> = inp.plot.iter().map(|p| frame.to_local(*p)).collect();
     let bounds: Option<Vec<Pt>> = inp.bounds.as_ref().map(|b| b.iter().map(|p| frame.to_local(*p)).collect());
     let site = SiteInput { plot, edges: inp.edges.clone(), zone: inp.zone.clone() };
-    let a = analyse(&site, bounds.as_deref()).map_err(|e| serde_json::json!({ "ok": false, "error": e }).to_string())?;
+    let a = analyse_with(&site, bounds.as_deref(), &RuleSet::without(&inp.disabled_rules)).map_err(|e| serde_json::json!({ "ok": false, "error": e }).to_string())?;
     Ok((inp, frame, a))
 }
 
@@ -126,7 +137,7 @@ struct DesignsOut<'a> {
 }
 
 fn run_designs(input: &str) -> String {
-    let (inp, frame, a) = match prepare(input) {
+    let (inp, frame, a) = match prepare_all_rules(input) {
         Ok(v) => v,
         Err(e) => return e,
     };
