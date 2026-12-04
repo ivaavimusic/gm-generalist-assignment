@@ -60,7 +60,6 @@ Format: **Call.** Why. Alternatives. Revisit if.
 - **Deleting.** Tap or click a corner to pick it (filled dot); the bar button then reads "Delete corner", and Delete or Backspace does the same. Right click on a corner still deletes it. With no corner picked the button reads "Delete plot". The Delete key never deletes the whole plot (too easy to hit by accident). A plot keeps at least three corners.
 - **Moving the plot listens on the map canvas, not on an element over the plot.** That way the wheel and a two-finger pinch over the plot still reach the map; a second finger hands the gesture back to the map and puts the plot back. Shift, Ctrl and Cmd drags are left to the map (box zoom, tilt and turn).
 - **Phone bar.** Under 640 px the bar shows rotate left, a drag-to-rotate button, rotate right and delete; the exact width, depth and angle boxes need more room and show from 640 px up. The drag-to-rotate button hides on wide screens with a mouse, where the corners rotate on hover.
-||||||| parent of a3feb98 (Designs: rename to MassingStrategy, TS types, worker op, engine-check designs, decisions, inset test fix)
 
 ### Designs (build-order item 8)
 

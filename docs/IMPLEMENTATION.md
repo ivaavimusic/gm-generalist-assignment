@@ -28,12 +28,12 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 **Known limits.**
 - The plot boundary is taken as the road edge; road width means distance to the far side.
 - One road id per road; edges with the same id share a width (the largest given).
-- Same-plot building spacing (S-11, S-12), parking, unit counts and the condo size gate in ย.7 are not in the engine yet (they belong to designs, item 8).
+- Same-plot building spacing (S-11, S-12) is not modelled. Parking, unit counts and the condo size gate in ย.7 are in the designs (section 8).
 
 ## 2. Browser bridge (`crates/engine-wasm`, `web/public/engine`, `web/src/lib/engine.ts`)
 
-- `engine-wasm` exposes `analyse_json(input) -> output`, both JSON strings. Input takes the plot in longitude and latitude; the bridge picks the plot centre as origin and returns everything in metres plus the `frame` to convert back (`toLonLat` in `engine.ts`).
-- Build: `cd web && npm run engine:build` (runs `scripts/build_engine_wasm.sh`, wasm-bindgen 0.2.130, web target). Output in `web/public/engine/` is committed, so a web deploy needs no Rust toolchain. Size 138 KB gzipped (budget 300 KB).
+- `engine-wasm` exposes `analyse_json(input) -> output` and `designs_json(input) -> output` (section 8), all JSON strings. Input takes the plot in longitude and latitude; the bridge picks the plot centre as origin and returns everything in metres plus the `frame` to convert back (`toLonLat` in `engine.ts`).
+- Build: `cd web && npm run engine:build` (runs `scripts/build_engine_wasm.sh`, wasm-bindgen 0.2.130, web target). Output in `web/public/engine/` is committed, so a web deploy needs no Rust toolchain. Size 165 KB gzipped with designs (budget 300 KB).
 - `worker.js` is a module Web Worker served as a static asset (no bundler wasm setup). `engine.ts` gives typed results, `analyse()` returning a promise, and `createLiveAnalyser()`, which keeps only the newest input while a call is running so dragging never queues up stale work.
 - Errors come back as `{ ok: false, error: { code, ... } }` with the same codes as `PlotError`.
 - Live check page: `/engine-check` (sample 40 x 30 m plot on a 24 m road). The time shown there (about 5 to 10 ms) includes worker messaging, JSON in and out, and the first-call warm-up of the wasm. The engine itself is about 0.2 ms; JSON will be trimmed when the map sends updates on every pointer move.
@@ -131,6 +131,36 @@ Turns a drawn plot (longitude and latitude) into the engine's inputs from the of
 - **Check page.** `/scene-check`: a 40 x 50 m plot on Thonglor (24 m road) and a 40 x 110 m corner plot with a 6 m soi, tabs for the class, a "Height steps" highlight, a "Plot check" kerb drawn by the 3D layer over the MapLibre outline, and a "Live test" that changes the plot depth every frame through `createLiveAnalyser`.
 - **Speed.** Live test in Chromium on an M4 laptop at 1440 x 900, dev build: 60 fps, worst frame 17 ms, 60 engine results drawn a second.
 - **Not yet.** No shadows. Edges are 1 px WebGL lines (no thick lines). The mesh is not pickable (no hover or click on faces). Only the mercator projection is supported (the map does not use globe).
+
+## 8. Designs (`crates/engine/src/designs.rs`, `checks.rs`, `massing.rs`)
+
+Three generated designs per plot (PRD section 5), each with a pass or fail checklist. Built from the analysis (allowed space per height class), never from pre-made shapes.
+
+| Strategy | How it is made |
+|---|---|
+| A Full block | The allowed outline itself, floor by floor. If the ground footprint would leave less open space than the rules need, it is cut by a straight line parallel to the entry road (front or back, whichever gives more floor area) |
+| B Slender tower | Largest clean rectangle that fits (sides 8 to 40 m, plate at most 1,200 m² and 40% of the plot), searched at four heights so it can sit deeper in the plot where the road plane allows more floors, facing the entry road unless another angle gives 3% more |
+| C Podium and tower | The full-block ground plate as a podium (lobby plus 1 to 3 parking levels at 4.5 m, sized at 1 car per 120 m², 30 m² of parking floor per car), and a rectangular tower 3 m in from the podium edge, at most 60% of the podium |
+
+- **Floors.** 3.0 m floor to floor (4.5 m podium). Each floor is the strategy's plate clipped to `Envelope::slice` at the floor's own top, so each floor follows the road planes exactly. Floors are added until the floor area cap (FAR, the class cap, the ย.5 to ย.7 size gate) or the height limit stops them; the last floor is trimmed onto the cap. Floor areas are rounded to 0.01 m² and the total is their sum.
+- **Height class.** Each strategy is generated in every allowed class (Low, Mid, High). The finished design is held to the rules of the class it falls under by its own height and floor area (23 m or 10,000 m² makes it High). The passing design with the most floor area wins; ties keep the less strict class. `generated_in` says which allowed space it came from.
+- **Checklist** (`checks.rs`), each with value, limit and rule id: floor area ratio (FAR, T-05 when the high-rise ceiling bites), floor area under 10,000 m² for Low and Mid (T-02), high-rise road access (T-03, 18 m road over 30,000 m²), ย.5 to ย.7 size gate (Z-GATE), zoning open space (OSR), 30% open space (O-01, O-03 for High), room for the permeable half (PERM), road height plane on every floor vertex (H-02 or H-04), height class (H-06), setback per edge measured from every floor outline segment to that plot edge (S-02 to S-10), and inside the allowed space on every floor by boolean difference (ENV). Checks are computed from the finished floors, not from how they were made.
+- **Numbers per design.** Floors (z0, z1, use, area, outline), height, floor area, FAR, ground footprint, open space and its share, open space and permeable area needed, estimated units and parking (P-01 to P-03), large building, extra-large and EIA flags (T-01, T-02, T-06), and why the stack stopped.
+- **Mesh.** Floor slabs as extruded prisms (earcutr), consecutive equal floors merged into one prism, roofs first. Floor outlines are sent too, for detail level 2.
+- **Rectangles** (`massing.rs`). Port of the spike's raster search, improved: a cell is free only when no plot edge passes through it (exact raster), O(n) histogram stack, angles modulo 90 degrees, then each side is grown to the exact boundary and the result is verified with a boolean difference.
+- **Bridge.** `designs_json` in `crates/engine-wasm` (same input as `analyse_json`, plus `entry_edge` in input order and `near_station`); worker op `"designs"`; `designs()` and the `Design` types in `web/src/lib/engine.ts`. Edge indices in the output are CCW, like the analysis. `/engine-check` lists the three designs with their pass counts.
+
+**Tests.** `cargo test -p engine --release`
+- `tests/designs.rs`, 7 tests with numbers worked by hand: 40 x 30 m on a 24 m road (A 16 floors of 504 m² plus a 335.99 m² top floor = 8,399.99 m², FAR 7, 169 units, 70 cars), L-shape on a 6 m soi (Mid only, 5 floors of 1,994.99 m² under 10,000 m²; tower 24 x 40 m to 21 m), corner plot (13,999.99 m², per-edge setbacks, entry side switch), ย.7 size gate with and without a station, plots that cannot fit and their reasons, mesh merging, exact rectangle fit.
+- `tests/designs_props.rs`: random star-shaped plots, roads, zones (ย.7, ย.9, ย.10), entry sides and station flags. Every design passes its own checklist, and independently: floor areas sum to the total and match their outlines, class matches height and area, floor area under the class cap (strictly when exclusive) and the zone FAR, size gate, open space, floors stacked at 3.0 or 4.5 m, every floor inside its slice, every vertex under the height limit and outside every setback, upper floors never overhang the ground floor, tower 3 m inside the podium, mesh in range. Passes at `PROPTEST_CASES=2000`.
+- Speed: `cargo run -p engine --release --example timing` prints a results table for the three sample plots. All three designs: 5 to 10 ms native for typical plots, about 75 ms for the worst random plots seen; 20 to 45 ms in wasm (Node). JSON about 20 KB per plot. wasm 165 KB gzipped (budget 300 KB).
+
+**Known limits.**
+- Plates are the outline or rectangles; no L or courtyard towers, no stepped tower setbacks beyond what the road plane cuts.
+- Parking is a count, not a layout; the podium checks capacity only as an estimate (`parking_capacity`). FAR counts parking floors (conservative, exclusion unverified).
+- Same-plot building spacing (S-11, S-12), fire-engine access strip (T-04, S-15) and lift counts are not checked.
+- Station distance is an input flag; the map does not compute it yet.
+- A floor can come back as two touching pieces split along a 60 m step line (a seam inside the building, harmless; the outline is still exact).
 
 ## Audits
 
