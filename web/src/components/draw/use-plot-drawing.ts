@@ -13,6 +13,7 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import { useTheme } from "next-themes";
 import { useMap } from "@/components/map";
 import type { LonLat } from "@/lib/engine";
+import { minAreaAngle } from "./geometry";
 import { usePlot } from "./plot-context";
 import { presetRing, type PresetId } from "./presets";
 
@@ -39,14 +40,6 @@ function inks(dark: boolean) {
       selectedPolygonFillOpacity: 0.1,
       selectedPolygonOutlineColor: ink,
       selectedPolygonOutlineWidth: 2,
-      selectionPointColor: paper,
-      selectionPointOutlineColor: ink,
-      selectionPointWidth: 5,
-      selectionPointOutlineWidth: 2,
-      midPointColor: ink,
-      midPointOutlineColor: paper,
-      midPointWidth: 3,
-      midPointOutlineWidth: 1,
     },
   };
 }
@@ -57,7 +50,7 @@ function ringOf(f: GeoJSONStoreFeatures | undefined): LonLat[] | null {
   return coords.slice(0, -1).map(([x, y]) => [x, y]);
 }
 
-/** Terra Draw on the map: pen, preset shapes and corner editing for the one plot, with live validation. */
+/** Terra Draw on the map: pen, preset shapes, selecting and moving the one plot, with live validation. It holds the outline; the handles write to it through `setOutline`. */
 export function usePlotDrawing() {
   const map = useMap();
   const { ring, setRing } = usePlot();
@@ -66,6 +59,10 @@ export function usePlotDrawing() {
   const [mode, setMode] = useState<DrawMode>("idle");
   const [blocked, setBlocked] = useState<string | null>(null);
   const [selected, setSelected] = useState(false);
+  // orientation of the plot's own frame (radians, counter-clockwise from east): set when a plot appears, then only rotation changes it
+  const [angle, setAngle] = useState(0);
+  // the corner picked for deleting, if any
+  const [corner, setCorner] = useState<number | null>(null);
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === "dark";
   const darkRef = useRef(dark);
@@ -99,16 +96,12 @@ export function usePlotDrawing() {
         new TerraDrawSelectMode({
           flags: {
             polygon: {
-              feature: {
-                draggable: true,
-                // keyboard extras: hold R and drag to rotate, S to scale (the action bar has a rotate handle)
-                rotateable: true,
-                scaleable: true,
-                validation,
-                coordinates: { midpoints: true, draggable: true, deletable: true },
-              },
+              // the library only selects and moves the plot; corners, size and rotation are the handles in transform-overlay.tsx
+              feature: { draggable: true, validation },
             },
           },
+          keyEvents: { deselect: "Escape", delete: null, rotate: null, scale: null },
+          dragEventThrottle: 1,
           styles: styles.select,
         }),
       ],
@@ -134,6 +127,11 @@ export function usePlotDrawing() {
       const others = draw.getSnapshot().filter((g) => g.id !== id).map((g) => g.id as string);
       if (others.length) draw.removeFeatures(others);
       plotIdRef.current = id;
+      const r = ringOf(f);
+      if (r && draw.getMode() !== "select") {
+        setAngle(minAreaAngle(r));
+        setCorner(null);
+      }
       sync();
       if (draw.getMode() !== "select") {
         draw.setMode("select");
@@ -144,7 +142,10 @@ export function usePlotDrawing() {
     draw.on("select", (id) => {
       if (id === plotIdRef.current) setSelected(true);
     });
-    draw.on("deselect", () => setSelected(false));
+    draw.on("deselect", () => {
+      setSelected(false);
+      setCorner(null);
+    });
     draw.on("change", (ids) => {
       if (plotIdRef.current !== null && ids.includes(plotIdRef.current)) sync();
     });
@@ -188,6 +189,8 @@ export function usePlotDrawing() {
       if (!res?.valid) return;
       plotIdRef.current = res.id as string;
       setRing(r);
+      setAngle(minAreaAngle(r));
+      setCorner(null);
       setBlocked(null);
       // bring the new plot into view at a working zoom
       map.easeTo({ center: [c.lng, c.lat], zoom: Math.max(map.getZoom(), 18), duration: 600 });
@@ -207,23 +210,44 @@ export function usePlotDrawing() {
     setRing(null);
     setBlocked(null);
     setSelected(false);
+    setCorner(null);
     setMode("idle");
   }, [setRing]);
 
-  /** Replace the plot outline (used by rotate). Rounded to 8 decimals, which the drawing library needs. */
+  /**
+   * Replace the plot outline, and its frame orientation when the change is a rotation. The one way handles and buttons change the plot.
+   * Rounded to 8 decimals, which the drawing library needs. Returns false, and changes nothing, when the outline is not allowed.
+   */
   const setOutline = useCallback(
-    (r: LonLat[]) => {
+    (r: LonLat[], nextAngle?: number) => {
       const draw = drawRef.current;
       const id = plotIdRef.current;
-      if (!draw || id === null) return false;
+      if (!draw || id === null || r.length < 3) return false;
       const round = (v: number) => Math.round(v * 1e8) / 1e8;
       const rr = r.map(([x, y]) => [round(x), round(y)] as LonLat);
-      const geometry = { type: "Polygon" as const, coordinates: [[...rr, rr[0]]] };
-      draw.updateFeatureGeometry(id, geometry);
+      if (rr.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return false;
+      try {
+        // runs the same validation as drawing, which also sets or clears the message
+        draw.updateFeatureGeometry(id, { type: "Polygon", coordinates: [[...rr, rr[0]]] });
+      } catch {
+        return false;
+      }
       setRing(rr);
+      if (nextAngle !== undefined) setAngle(nextAngle);
       return true;
     },
     [setRing],
+  );
+
+  /** Remove one corner (a plot keeps at least three). */
+  const deleteCorner = useCallback(
+    (i: number) => {
+      if (!ring || ring.length <= 3 || i < 0 || i >= ring.length) return false;
+      const ok = setOutline(ring.filter((_, k) => k !== i));
+      if (ok) setCorner(null);
+      return ok;
+    },
+    [ring, setOutline],
   );
 
   const edit = useCallback(() => {
@@ -235,5 +259,5 @@ export function usePlotDrawing() {
     setMode("edit");
   }, []);
 
-  return { map, ring, ready: !!map, mode, blocked, selected, hasPlot: !!ring, startPen, placePreset, clear, edit, setOutline };
+  return { map, ring, ready: !!map, mode, blocked, selected, hasPlot: !!ring, angle, corner, setCorner, deleteCorner, maxCorners: MAX_CORNERS, startPen, placePreset, clear, edit, setOutline };
 }

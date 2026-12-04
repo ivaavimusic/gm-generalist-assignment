@@ -29,7 +29,7 @@ function Tool({ label, icon, active, disabled, onClick }: { label: string; icon:
 export function ToolRail({ d }: { d: Drawing }) {
   return (
     <nav className="tool-rail" aria-label="Plot tools">
-      <Tool label="Edit corners" icon={<MousePointer2Icon />} active={d.mode === "edit"} disabled={!d.hasPlot} onClick={d.edit} />
+      <Tool label="Select and edit" icon={<MousePointer2Icon />} active={d.mode === "edit"} disabled={!d.hasPlot} onClick={d.edit} />
       <Tool label="Draw a plot" icon={<PenLineIcon />} active={d.mode === "draw"} disabled={!d.ready} onClick={d.startPen} />
       <div className="rail-sep" />
       <Tool label="Rectangle" icon={<SquareIcon />} disabled={!d.ready} onClick={() => d.placePreset("rectangle")} />
