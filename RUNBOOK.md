@@ -19,6 +19,10 @@ Rules: start only in a fresh Claude Code session you can export. Never call star
 - API deploy: `cd crates/api && npx wrangler deploy` (deploy API first, the web Worker binds to it)
 - Tests: `cargo test` (Rust), `cd web && npm run typecheck && npm run lint`
 
+## Live (placeholder, deployed 2026-12-04)
+- Web: https://gm-web.ivaavimusicproductions.workers.dev
+- API: https://gm-api.ivaavimusicproductions.workers.dev (`/health`, `/pq/suite`)
+
 ## First time on Cloudflare
 `npx wrangler login` (needs the founder). Check `npx wrangler whoami`.
 
