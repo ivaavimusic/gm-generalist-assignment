@@ -24,7 +24,7 @@ import { zoneCodeEn } from "@/lib/road-names";
 
 type Drawing = ReturnType<typeof usePlotDrawing>;
 
-export const SITE_LAYER = { source: "gm-site-edges", road: "gm-site-road", hit: "gm-site-edge-hit" } as const;
+export const SITE_LAYER = { source: "gm-site-edges", road: "gm-site-road", hover: "gm-site-edge-hover", hit: "gm-site-edge-hit" } as const;
 
 type EdgeProps = { i: number; road: 0 | 1 };
 
@@ -57,10 +57,19 @@ function useEdgeLayers(map: Drawing["map"], input: ResolvedInput | null, onEdge:
       layout: { "line-cap": "butt" },
       paint: { "line-width": 6, "line-opacity": 0.55 },
     });
+    // the edge under the pointer, so it reads as clickable
+    map.addLayer({
+      id: SITE_LAYER.hover,
+      type: "line",
+      source: SITE_LAYER.source,
+      filter: ["==", ["get", "i"], -1],
+      layout: { "line-cap": "round" },
+      paint: { "line-width": 8, "line-opacity": 0.35 },
+    });
     map.addLayer({ id: SITE_LAYER.hit, type: "line", source: SITE_LAYER.source, paint: { "line-width": 18, "line-opacity": 0 } });
     return () => {
       try {
-        for (const id of [SITE_LAYER.hit, SITE_LAYER.road]) if (map.getLayer(id)) map.removeLayer(id);
+        for (const id of [SITE_LAYER.hit, SITE_LAYER.hover, SITE_LAYER.road]) if (map.getLayer(id)) map.removeLayer(id);
         if (map.getSource(SITE_LAYER.source)) map.removeSource(SITE_LAYER.source);
       } catch {
         // the map was removed first
@@ -74,6 +83,7 @@ function useEdgeLayers(map: Drawing["map"], input: ResolvedInput | null, onEdge:
 
   useEffect(() => {
     if (map?.getLayer(SITE_LAYER.road)) map.setPaintProperty(SITE_LAYER.road, "line-color", palette.ink);
+    if (map?.getLayer(SITE_LAYER.hover)) map.setPaintProperty(SITE_LAYER.hover, "line-color", palette.ink);
   }, [map, palette]);
 
   useEffect(() => {
@@ -83,9 +93,23 @@ function useEdgeLayers(map: Drawing["map"], input: ResolvedInput | null, onEdge:
       const i = f?.properties?.i;
       if (typeof i === "number") onEdge(i);
     };
+    const hover = (i: number) => {
+      if (map.getLayer(SITE_LAYER.hover)) map.setFilter(SITE_LAYER.hover, ["==", ["get", "i"], i]);
+      map.getCanvas().style.cursor = i >= 0 ? "pointer" : "";
+    };
+    const onMove = (e: MapLayerMouseEvent) => {
+      const i = e.features?.[0]?.properties?.i;
+      hover(typeof i === "number" ? i : -1);
+    };
+    const onLeave = () => hover(-1);
     map.on("click", SITE_LAYER.hit, onClick);
+    map.on("mousemove", SITE_LAYER.hit, onMove);
+    map.on("mouseleave", SITE_LAYER.hit, onLeave);
     return () => {
       map.off("click", SITE_LAYER.hit, onClick);
+      map.off("mousemove", SITE_LAYER.hit, onMove);
+      map.off("mouseleave", SITE_LAYER.hit, onLeave);
+      onLeave();
     };
   }, [map, enabled, onEdge]);
 }

@@ -391,6 +391,10 @@
 .design-checklist-count[data-fail] { color: var(--destructive); }
 .design-chevron { transition: transform 160ms var(--ease); }
 .design-chevron[data-open] { transform: rotate(180deg); }
+/* floating panels fold to a one line bar: title, a summary, and the chevron */
+.panel-toggle svg { transition: transform 160ms var(--ease); }
+.panel-toggle[data-open] svg { transform: rotate(180deg); }
+.floating-panel:not([data-open]) [data-slot="card-description"] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .design-checks { padding-top: 8px; }
 .design-checks :is(.rules-note, .rules-source) { grid-column: 1 / -1; }
 .design-checks .rules-source { text-align: left; white-space: normal; }

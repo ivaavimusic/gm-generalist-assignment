@@ -1,7 +1,10 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
+import { PanelToggle, usePanelOpen } from "@/components/panels";
+import { zoneCodeEn } from "@/lib/road-names";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveAnalysisContext } from "@/components/draw";
 import type { HeightClass } from "@/lib/engine";
@@ -12,6 +15,7 @@ import { useView } from "./view-context";
 export function RulesPanel() {
   const { result, input, site } = useLiveAnalysisContext();
   const { heightClass, setHeightClass } = useView();
+  const [open, setOpen] = usePanelOpen("rules");
   if (!result?.ok) return null;
   const available = result.envelopes.map((e) => e.class);
   const current = heightClass && available.includes(heightClass) ? heightClass : defaultClass(result);
@@ -20,14 +24,21 @@ export function RulesPanel() {
   const rows = ruleRows(result, env, input, site);
 
   return (
-    <Card size="sm">
+    <Collapsible open={open} onOpenChange={setOpen} render={<Card size="sm" className="floating-panel" />}>
       <CardHeader>
         <CardTitle>
           <span className="mono">Rules</span>
         </CardTitle>
-        <CardDescription>What this plot allows</CardDescription>
+        <CardDescription>
+          {open
+            ? "What this plot allows"
+            : `${zoneCodeEn(input?.zone.code ?? result.zone.code)} · ${CLASS_LABEL[current]} · up to ${env.max_height.toLocaleString(undefined, { maximumFractionDigits: 1 })} m`}
+        </CardDescription>
+        <CardAction>
+          <PanelToggle open={open} label="rules" />
+        </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CollapsibleContent render={<CardContent className="flex flex-col gap-3" />}>
         <Tabs value={current} onValueChange={(v) => setHeightClass(v as HeightClass)}>
           <TabsList>
             {(["low", "mid", "high"] as HeightClass[]).map((c) => (
@@ -53,7 +64,7 @@ export function RulesPanel() {
             </div>
           ))}
         </dl>
-      </CardContent>
-    </Card>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

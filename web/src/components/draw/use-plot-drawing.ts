@@ -152,7 +152,12 @@ export function usePlotDrawing() {
 
     return () => {
       cancelAnimationFrame(frame);
-      draw.stop();
+      // the map can already be torn down (hot reload, theme style swap); stopping then throws inside Terra Draw
+      try {
+        if (draw.enabled) draw.stop();
+      } catch {
+        // nothing left to clean up
+      }
       drawRef.current = null;
       plotIdRef.current = null;
     };

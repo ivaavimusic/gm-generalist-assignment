@@ -4,6 +4,7 @@ import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PanelToggle, usePanelOpen } from "@/components/panels";
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useLiveAnalysisContext, usePlot } from "@/components/draw";
@@ -81,6 +82,7 @@ export function DesignsPanel() {
   const far = input?.zone.far ?? 0;
   const { result, busy, failed, selected, select, design } = useDesigns();
   const [api, setApi] = useState<CarouselApi>();
+  const [open, setOpen] = usePanelOpen("designs");
 
   // bring the picked card into view (phones show about two at a time)
   useEffect(() => {
@@ -93,19 +95,30 @@ export function DesignsPanel() {
   const list = result?.ok ? STRATEGIES.map((s) => result.designs.find((d) => d.strategy === s)).filter((d): d is DesignResult => !!d) : [];
 
   return (
-    <Card size="sm" className="designs-panel" data-busy={busy || undefined}>
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      render={<Card size="sm" className="designs-panel floating-panel" data-busy={busy || undefined} />}
+    >
       <CardHeader>
         <CardTitle>
           <span className="mono">Designs</span>
         </CardTitle>
-        <CardDescription>Three ways to build on this plot</CardDescription>
-        <CardAction>
+        <CardDescription>
+          {open
+            ? "Three ways to build on this plot"
+            : design?.status === "fit"
+              ? `${STRATEGY_LETTER[design.strategy]} ${STRATEGY_NAME[design.strategy]} · ${m(design.height)}`
+              : `${list.length} designs, open to pick one`}
+        </CardDescription>
+        <CardAction className="flex items-center gap-1">
           <span className="designs-busy mono" aria-live="polite">
             {busy ? "Updating" : ""}
           </span>
+          <PanelToggle open={open} label="designs" />
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CollapsibleContent render={<CardContent className="flex flex-col gap-3" />}>
         {failed && !result && <p className="text-sm text-destructive">Designs could not be worked out</p>}
         {!result && !failed && <p className="text-sm text-muted-foreground">Working out designs</p>}
         {list.length > 0 && (
@@ -135,7 +148,7 @@ export function DesignsPanel() {
             <Checklist key={design.strategy} d={design} />
           </>
         )}
-      </CardContent>
-    </Card>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
