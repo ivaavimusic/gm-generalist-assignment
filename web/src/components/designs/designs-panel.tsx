@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { usePlot } from "@/components/draw";
+import { useLiveAnalysisContext, usePlot } from "@/components/draw";
 import type { Design, DesignResult } from "@/lib/engine";
 import { checksText, checkValues, designRows, far, floorsText, m, m2, sortedChecks, STRATEGIES, STRATEGY_LETTER, STRATEGY_NAME } from "./design-data";
 import { useDesigns } from "./designs-context";
@@ -76,7 +76,9 @@ function Checklist({ d }: { d: Design }) {
 
 /** The three generated designs as a carousel; the picked one shows its numbers and checklist. */
 export function DesignsPanel() {
-  const { ring, zone } = usePlot();
+  const { ring } = usePlot();
+  const { input } = useLiveAnalysisContext();
+  const far = input?.zone.far ?? 0;
   const { result, busy, failed, selected, select, design } = useDesigns();
   const [api, setApi] = useState<CarouselApi>();
 
@@ -122,7 +124,7 @@ export function DesignsPanel() {
         {design?.status === "fit" && (
           <>
             <dl className="rules-list">
-              {designRows(design, zone.far).map((r) => (
+              {designRows(design, far).map((r) => (
                 <div key={r.label} className="rules-row">
                   <dt>{r.label}</dt>
                   <dd className="rules-value">{r.value}</dd>

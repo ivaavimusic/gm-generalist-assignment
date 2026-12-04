@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { usePlot } from "@/components/draw";
+import { useLiveAnalysisContext, usePlot } from "@/components/draw";
 import { useView } from "@/components/rules";
 import { designs, type DesignInput, type DesignResult, type DesignsResult, type Strategy } from "@/lib/engine";
 
@@ -37,7 +37,9 @@ const keyOf = (i: DesignInput) => `${i.plot.map((p) => p.join(",")).join(";")}|$
  * wins; the last result stays on screen while the next one is worked out.
  */
 export function DesignsProvider({ children }: { children: ReactNode }) {
-  const { ring, edges, zone } = usePlot();
+  const { ring } = usePlot();
+  // roads, zone and entry as resolved by the live analysis (map data plus the user's edits)
+  const { input: resolved } = useLiveAnalysisContext();
   const { setHeightClass } = useView();
   const [state, setState] = useState<{ result: DesignsResult | null; key: string | null; ms: number | null; failed: boolean }>({
     result: null,
@@ -115,8 +117,11 @@ export function DesignsProvider({ children }: { children: ReactNode }) {
   }, [schedule]);
 
   const input = useMemo<DesignInput | null>(
-    () => (ring ? { plot: ring, edges: edges.map((e) => e ?? { kind: "neighbour" }), zone } : null),
-    [ring, edges, zone],
+    () =>
+      ring && resolved
+        ? { plot: resolved.plot, edges: resolved.edges, zone: resolved.zone, entry_edge: resolved.entry_edge ?? undefined }
+        : null,
+    [ring, resolved],
   );
   const key = useMemo(() => (input ? keyOf(input) : null), [input]);
 
