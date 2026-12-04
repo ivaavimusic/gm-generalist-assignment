@@ -86,7 +86,7 @@ export function PlotActions({ d, g }: { d: ReturnType<typeof usePlotDrawing>; g:
       <div className="plot-fields">
         <Field id="plot-w" label="W" unit="metres" value={metres(box.w)} onCommit={(v) => resize(v, box.h)} />
         <Field id="plot-d" label="D" unit="metres" value={metres(box.h)} onCommit={(v) => resize(box.w, v)} />
-        <Field id="plot-a" label="°" unit="degrees" value={String(Math.round(deg * 10) / 10)} onCommit={(v) => turn(v - deg)} />
+        <Field id="plot-a" label="Angle" unit="degrees" value={String(Math.round(deg * 10) / 10)} onCommit={(v) => turn(v - deg)} />
         <div className="plot-actions-sep" />
       </div>
       {corner !== null ? (

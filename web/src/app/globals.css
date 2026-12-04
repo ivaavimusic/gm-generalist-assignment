@@ -305,9 +305,9 @@
   .plot-rotate-zone { --hit: 44px; }
 }
 /* while a handle is held: one cursor everywhere, and only the marks that matter stay */
-.plot-transform[data-live] { pointer-events: auto; cursor: grabbing; }
+.plot-transform[data-live]:not([data-live="move"]) { pointer-events: auto; cursor: grabbing; }
 .plot-transform[data-live] > * { pointer-events: none; }
-.plot-transform[data-live="rotate"] { cursor: var(--rotate-ne); }
+.plot-transform[data-live="rotate"]:not([data-live="move"]) { cursor: var(--rotate-ne); }
 .plot-transform[data-live] .plot-midpoint,
 .plot-transform[data-live="corner"] :is(.plot-frame, .plot-scale-handle),
 .plot-transform[data-live="rotate"] .plot-scale-handle { opacity: 0; }

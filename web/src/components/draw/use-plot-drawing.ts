@@ -50,7 +50,7 @@ function ringOf(f: GeoJSONStoreFeatures | undefined): LonLat[] | null {
   return coords.slice(0, -1).map(([x, y]) => [x, y]);
 }
 
-/** Terra Draw on the map: pen, preset shapes, selecting and moving the one plot, with live validation. It holds the outline; the handles write to it through `setOutline`. */
+/** Terra Draw on the map: pen, preset shapes and selecting the one plot, with live validation. It holds the outline; the handles write to it through `setOutline`. */
 export function usePlotDrawing() {
   const map = useMap();
   const { ring, setRing } = usePlot();
@@ -86,7 +86,6 @@ export function usePlotDrawing() {
     };
 
     const draw = new TerraDraw({
-      // a few pixels of slack so a click on the plot does not nudge it
       adapter: new TerraDrawMapLibreGLAdapter({ map, minPixelDragDistanceSelecting: 6, minPixelDragDistance: 4 }),
       modes: [
         new TerraDrawPolygonMode({
@@ -96,12 +95,11 @@ export function usePlotDrawing() {
         new TerraDrawSelectMode({
           flags: {
             polygon: {
-              // the library only selects and moves the plot; corners, size and rotation are the handles in transform-overlay.tsx
-              feature: { draggable: true, validation },
+              // the library only draws and selects the plot; moving, corners, size and rotation are ours (use-transform-gestures.ts)
+              feature: { draggable: false, validation },
             },
           },
           keyEvents: { deselect: "Escape", delete: null, rotate: null, scale: null },
-          dragEventThrottle: 1,
           styles: styles.select,
         }),
       ],
@@ -250,6 +248,9 @@ export function usePlotDrawing() {
     [ring, setOutline],
   );
 
+  /** Drop the "not allowed" message once a gesture ends: the outline on the map is always an allowed one. */
+  const settle = useCallback(() => setBlocked(null), []);
+
   const edit = useCallback(() => {
     const draw = drawRef.current;
     const id = plotIdRef.current;
@@ -259,5 +260,5 @@ export function usePlotDrawing() {
     setMode("edit");
   }, []);
 
-  return { map, ring, ready: !!map, mode, blocked, selected, hasPlot: !!ring, angle, corner, setCorner, deleteCorner, maxCorners: MAX_CORNERS, startPen, placePreset, clear, edit, setOutline };
+  return { map, ring, ready: !!map, mode, blocked, selected, hasPlot: !!ring, angle, corner, setCorner, deleteCorner, settle, maxCorners: MAX_CORNERS, startPen, placePreset, clear, edit, setOutline };
 }
