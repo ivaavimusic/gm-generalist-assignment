@@ -33,8 +33,14 @@ pub struct Caps {
 }
 
 impl Caps {
-    /// `road_over_30000`: the plot has the 18 m road access that high-rise needs above 30,000 m2.
+    /// Caps for a condo. `road_over_30000`: the plot has the 18 m road access that high-rise needs
+    /// above 30,000 m2.
     pub fn new(plot_area: f64, zone: &Zone, class: HeightClass, road_over_30000: bool) -> Self {
+        Self::for_type(plot_area, zone, class, road_over_30000, BuildingType::Condo)
+    }
+    /// Caps for a building type: only the building-law open space floor depends on it (30% of the
+    /// plot for residential, 10% for other buildings).
+    pub fn for_type(plot_area: f64, zone: &Zone, class: HeightClass, road_over_30000: bool, building_type: BuildingType) -> Self {
         let far = if class == HeightClass::High { zone.far.min(HIGHRISE_FAR_MAX) } else { zone.far };
         let by_far = far * plot_area;
         // Low and Mid: at 10,000 m2 a building is extra-large and takes the high-rise rules (Reg 33)
@@ -51,12 +57,12 @@ impl Caps {
             max_gfa,
             max_gfa_exclusive,
             osr: zone.osr,
-            open_space_floor: RESIDENTIAL_OPEN_SPACE,
+            open_space_floor: building_type.open_space_floor(),
             permeable_share: PERMEABLE_SHARE,
         }
     }
     /// Open space needed for a given total floor area: the stricter of the zoning OSR and the
-    /// building-law 30% of plot.
+    /// building-law share of the plot (30% residential, 10% other).
     pub fn min_open_space(&self, gfa: f64) -> f64 {
         (self.osr * gfa).max(self.open_space_floor * self.plot_area)
     }

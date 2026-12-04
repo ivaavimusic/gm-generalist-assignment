@@ -4,7 +4,7 @@
 //! The roads and zones are loaded once with [`site_init`] and kept for the life of the worker.
 //! [`live_json`] is cheap enough for every pointer move (the lookup is about 0.01 ms natively).
 use crate::{Input, err, output, prepare_input};
-use engine::{Edge, Zone};
+use engine::{BuildingType, Edge, Zone};
 use serde::{Deserialize, Serialize};
 use site::{LonLat, RoadMatch, Site, SiteData};
 use std::cell::RefCell;
@@ -70,6 +70,9 @@ pub(crate) struct LiveInput {
     pub entry: Option<usize>,
     #[serde(default)]
     pub bounds: Option<Vec<LonLat>>,
+    /// what the building is for (default condo)
+    #[serde(default)]
+    pub building_type: BuildingType,
 }
 
 #[derive(Serialize, Clone, Copy, PartialEq, Debug)]
@@ -112,6 +115,7 @@ pub struct Resolved {
     pub needs_entry_choice: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bounds: Option<Vec<LonLat>>,
+    pub building_type: BuildingType,
 }
 
 /// Merge the site lookup with the user's choices. Pure, so it is tested natively.
@@ -172,6 +176,7 @@ pub(crate) fn resolve(inp: &LiveInput, site: Option<&Site>) -> Resolved {
         zone_detected,
         needs_entry_choice: roads.len() >= 2,
         bounds: inp.bounds.clone(),
+        building_type: inp.building_type,
     }
 }
 
@@ -207,6 +212,7 @@ pub(crate) fn live(inp: &LiveInput) -> String {
         bounds: res.bounds.clone(),
         entry_edge: None,
         near_station: false,
+        building_type: res.building_type,
     };
     let analysis = match prepare_input(ainp) {
         Ok((_, frame, a)) => {
@@ -214,7 +220,7 @@ pub(crate) fn live(inp: &LiveInput) -> String {
             let picked = inp.entry.filter(|&e| matches!(res.edges.get(e), Some(Edge::Road { .. })));
             let any_road = res.edges.iter().any(|e| matches!(e, Edge::Road { .. }));
             res.entry_edge = picked.or_else(|| any_road.then(|| a.plot.edge_src[engine::designs::default_entry(&a)]));
-            serde_json::to_string(&output(frame, &a)).unwrap_or_else(|e| err("internal", &e.to_string()))
+            serde_json::to_string(&output(frame, &a, false)).unwrap_or_else(|e| err("internal", &e.to_string()))
         }
         Err(e) => e,
     };
@@ -257,6 +263,20 @@ mod tests {
             .filter(|(_, e)| e["kind"] == "road")
             .map(|(i, e)| (i, e["width"].as_f64().unwrap()))
             .collect()
+    }
+
+    #[test]
+    fn building_type_passes_through() {
+        load();
+        let v = live_str("");
+        assert_eq!(v["input"]["building_type"], "condo");
+        assert_eq!(v["analysis"]["building_type"], "condo");
+        let v = live_str(r#","building_type":"office""#);
+        assert_eq!(v["input"]["building_type"], "office");
+        assert_eq!(v["analysis"]["building_type"], "office");
+        // ย.9 on Thonglor (24 m): an office of any size is allowed there
+        assert_eq!(v["analysis"]["use_limit"]["open"], true, "{}", v["analysis"]["use_limit"]);
+        assert_eq!(v["analysis"]["use_limit"]["max_gfa"], serde_json::Value::Null);
     }
 
     #[test]

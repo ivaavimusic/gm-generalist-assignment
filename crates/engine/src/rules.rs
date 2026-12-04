@@ -92,3 +92,34 @@ pub const HIGHRISE_FAR_MAX: f64 = 10.0;
 pub const RESIDENTIAL_OPEN_SPACE: f64 = 0.30;
 /// Zoning: at least half of the open space permeable for planting.
 pub const PERMEABLE_SHARE: f64 = 0.5;
+/// O-01, O-03 for buildings that are not residential (office): open space at least 10% of the
+/// plot (Reg 55 cl.33 "other buildings", BMA 2544 cl.52, Reg 33 cl.6).
+pub const NON_RESIDENTIAL_OPEN_SPACE: f64 = 0.10;
+
+/// What the building is for. Rules that differ by use: open space floor, floor-to-floor height,
+/// parking, the zone's use limits, and the EIA threshold. Default condo, so inputs written before
+/// the type existed still read as condo.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BuildingType {
+    /// residential complex (อาคารอยู่อาศัยรวม / อาคารชุด)
+    #[default]
+    Condo,
+    /// office (สำนักงาน)
+    Office,
+}
+
+impl BuildingType {
+    pub const ALL: [BuildingType; 2] = [BuildingType::Condo, BuildingType::Office];
+
+    pub fn is_residential(self) -> bool {
+        self == BuildingType::Condo
+    }
+    /// Building-law open space floor as a share of the plot (O-01, O-03).
+    pub fn open_space_floor(self) -> f64 {
+        match self {
+            BuildingType::Condo => RESIDENTIAL_OPEN_SPACE,
+            BuildingType::Office => NON_RESIDENTIAL_OPEN_SPACE,
+        }
+    }
+}

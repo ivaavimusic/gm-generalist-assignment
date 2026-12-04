@@ -25,6 +25,9 @@ use std::collections::HashMap;
 
 /// Floor-to-floor heights (stated assumption, TECHNICAL_FRAMEWORK section 3).
 pub const FLOOR_HEIGHT: f64 = 3.0;
+/// Office floor-to-floor (stated assumption): 3.00 m clear for offices (Reg 55 cl.22, D-03) plus
+/// about 1 m of slab, beams and ceiling services.
+pub const OFFICE_FLOOR_HEIGHT: f64 = 4.0;
 pub const PODIUM_FLOOR_HEIGHT: f64 = 4.5;
 pub const PODIUM_MAX_FLOORS: usize = 4;
 /// Tower walls stand at least this far in from the podium edge.
@@ -40,6 +43,12 @@ pub const PARKING_GROSS_PER_CAR: f64 = 30.0;
 /// EIA for condos (T-06): 80 units or 4,000 m².
 pub const EIA_UNITS: usize = 80;
 pub const EIA_AREA: f64 = 4_000.0;
+/// EIA for offices (stated assumption, no threshold found in research): 10,000 m² of floor area,
+/// the extra-large line.
+pub const OFFICE_EIA_AREA: f64 = 10_000.0;
+/// Office parking (BMA 2544 cl.83(6), 84(6)): offices of 300 m² or more, 1 car per 60 m².
+pub const OFFICE_PARKING_MIN_GFA: f64 = 300.0;
+pub const OFFICE_PARKING_AREA_PER_CAR: f64 = 60.0;
 /// Large building (T-01): over 2,000 m², or 15 m tall and over 1,000 m².
 pub const LARGE_GFA: f64 = 2_000.0;
 pub const LARGE_HEIGHT: f64 = 15.0;
@@ -75,6 +84,24 @@ pub enum FloorUse {
     Lobby,
     Parking,
     Residential,
+    Office,
+}
+
+/// Typical floor of a building type: floor-to-floor height and use.
+pub fn typical_floor(t: BuildingType) -> (f64, FloorUse) {
+    match t {
+        BuildingType::Condo => (FLOOR_HEIGHT, FloorUse::Residential),
+        BuildingType::Office => (OFFICE_FLOOR_HEIGHT, FloorUse::Office),
+    }
+}
+
+/// Floor area per required car that sizes the podium parking (condo: the large-building rule,
+/// office: its own rule).
+fn parking_area_per_car(t: BuildingType) -> f64 {
+    match t {
+        BuildingType::Condo => PARKING_AREA_PER_CAR,
+        BuildingType::Office => OFFICE_PARKING_AREA_PER_CAR,
+    }
 }
 
 fn ser_mm<S: Serializer>(m: &Multi, s: S) -> Result<S::Ok, S::Error> {
@@ -115,12 +142,17 @@ pub enum Stop {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Estimates {
-    /// residential floors x net-to-gross / average unit
+    /// residential floors x net-to-gross / average unit (0 for an office)
     pub units: usize,
     pub residential_area: f64,
-    /// higher of the two rules below (P-03)
+    /// office floors (0 for a condo)
+    pub office_area: f64,
+    /// higher of the use rule and the large-building rule (P-03)
     pub parking: usize,
-    /// P-01: units of 60 m² or more (none at the 35 m² average)
+    /// the use's own rule: condo P-01 (units of 60 m² or more, none at the 35 m² average);
+    /// office 1 per 60 m² of non-parking floor area from 300 m² (BMA 2544 cl.84(6))
+    pub parking_by_use: usize,
+    /// P-01: units of 60 m² or more (condo only)
     pub parking_by_units: usize,
     /// P-02: large buildings, 1 per 120 m² of non-parking floor area
     pub parking_by_area: usize,
@@ -131,6 +163,7 @@ pub struct Estimates {
 #[derive(Clone, Debug, Serialize)]
 pub struct Design {
     pub strategy: MassingStrategy,
+    pub building_type: BuildingType,
     /// the class whose rules the finished design falls under (by its height and floor area)
     pub class: HeightClass,
     /// the class whose allowed space it was generated in
@@ -158,6 +191,10 @@ pub struct Design {
     pub large_building: bool,
     pub extra_large: bool,
     pub eia_required: bool,
+    /// the EIA threshold used is a stated assumption (offices)
+    pub eia_estimated: bool,
+    /// what the zone allows for this type on this plot
+    pub use_limit: checks::UseLimit,
     pub stopped_by: Stop,
     pub checks: Vec<Check>,
     pub passed: usize,
@@ -208,6 +245,10 @@ struct Ctx<'a> {
     inward: Pt,
     /// direction of the entry edge, for rectangle alignment
     entry_angle: f64,
+    /// floor-to-floor height and use of a typical floor for the building type
+    ftf: f64,
+    upper: FloorUse,
+    use_limit: checks::UseLimit,
     cache: RefCell<HashMap<(HeightClass, i64), Multi>>,
 }
 
@@ -222,11 +263,14 @@ impl Ctx<'_> {
         m
     }
 
-    /// Most floor area for this class: its cap, and at most 10,000 m² where the zone gate is shut.
+    /// Most floor area for this class: its cap, and at most what the zone allows the building
+    /// type (condo 10,000 m² where the ย.5 to ย.7 gate is shut, office limits by zone).
     fn gfa_cap(&self, env: &Envelope) -> (f64, bool) {
         let (mut cap, mut ex) = (env.caps.max_gfa, env.caps.max_gfa_exclusive);
-        if checks::zone_has_size_gate(&self.a.zone.code) && !checks::size_gate_open(self.a, self.opts.near_station) && cap > checks::SIZE_GATE_GFA {
-            cap = checks::SIZE_GATE_GFA;
+        if let Some(m) = self.use_limit.max_gfa
+            && cap > m
+        {
+            cap = m;
             ex = false;
         }
         (cap, ex)
@@ -399,7 +443,7 @@ fn full_block(ctx: &Ctx, env: &Envelope) -> Result<Candidate, Unfit> {
             if multi_area(&plate) < MIN_PLATE {
                 continue;
             }
-            let (floors, stop) = stack(ctx, env, &|j| (FLOOR_HEIGHT, lobby_then(j, FloorUse::Residential), &plate));
+            let (floors, stop) = stack(ctx, env, &|j| (ctx.ftf, lobby_then(j, ctx.upper), &plate));
             let c = Candidate { floors, stop, class_gen: env.class };
             if c.floors.is_empty() || coverage(&c.floors) > caps.max_footprint(c.gfa()) + 1e-6 {
                 continue;
@@ -442,7 +486,7 @@ fn slender_tower(ctx: &Ctx, env: &Envelope) -> Result<Candidate, Unfit> {
     let h_top = env.max_height();
     let mut best: Option<Candidate> = None;
     let mut found = false;
-    for z in levels(0.0, h_top, FLOOR_HEIGHT * (cap / m).ceil()) {
+    for z in levels(0.0, h_top, ctx.ftf * (cap / m).ceil()) {
         let region = if z <= 0.0 { fp.clone() } else { ctx.slice(env, z) };
         let angles = candidate_angles(&region, 5.0, Some(ctx.entry_angle));
         let Some(r) = best_rect(&region, &angles, RASTER, lim, Some(ctx.entry_angle)) else { continue };
@@ -452,7 +496,7 @@ fn slender_tower(ctx: &Ctx, env: &Envelope) -> Result<Candidate, Unfit> {
         }
         found = true;
         let plate = r.multi();
-        let (floors, stop) = stack(ctx, env, &|j| (FLOOR_HEIGHT, lobby_then(j, FloorUse::Residential), &plate));
+        let (floors, stop) = stack(ctx, env, &|j| (ctx.ftf, lobby_then(j, ctx.upper), &plate));
         let c = Candidate { floors, stop, class_gen: env.class };
         if !c.floors.is_empty() && better(&best, &c) {
             best = Some(c);
@@ -477,15 +521,16 @@ fn podium_tower(ctx: &Ctx, env: &Envelope) -> Result<Candidate, Unfit> {
     if pa < MIN_PLATE {
         return Err(unfit("plate_too_small", format!("Podium under {MIN_PLATE} m² once the open space is kept")));
     }
-    // parking levels for about 1 car per 120 m² of the cap, at 30 m² of parking floor per car
-    let cars = (cap / PARKING_AREA_PER_CAR).ceil();
+    // parking levels for about 1 car per 120 m² (office 60 m²) of the cap, at 30 m² of parking
+    // floor per car
+    let cars = (cap / parking_area_per_car(ctx.a.building_type)).ceil();
     let parking_floors = ((cars * PARKING_GROSS_PER_CAR / pa).ceil() as usize).clamp(1, PODIUM_MAX_FLOORS - 1);
     let mut p = 1 + parking_floors;
-    while p > 1 && p as f64 * PODIUM_FLOOR_HEIGHT + FLOOR_HEIGHT > env.class.max_height() + 1e-9 {
+    while p > 1 && p as f64 * PODIUM_FLOOR_HEIGHT + ctx.ftf > env.class.max_height() + 1e-9 {
         p -= 1;
     }
     let z_p = p as f64 * PODIUM_FLOOR_HEIGHT;
-    if z_p + FLOOR_HEIGHT > env.class.max_height() + 1e-9 {
+    if z_p + ctx.ftf > env.class.max_height() + 1e-9 {
         return Err(unfit("no_room_for_tower", "The height class leaves no room for a tower above the podium"));
     }
     let raw = RectLimits { max_side: TOWER_MAX_SIDE + 2.0 * TOWER_INSET, min_side: MIN_SIDE + 2.0 * TOWER_INSET };
@@ -493,7 +538,9 @@ fn podium_tower(ctx: &Ctx, env: &Envelope) -> Result<Candidate, Unfit> {
     let h_top = env.max_height();
     let mut best: Option<Candidate> = None;
     let mut found = false;
-    for z in levels(z_p + FLOOR_HEIGHT, h_top, FLOOR_HEIGHT * (cap / tower_cap.max(MIN_PLATE)).ceil()) {
+    // the podium alone used up the floor area cap
+    let mut capped = false;
+    for z in levels(z_p + ctx.ftf, h_top, ctx.ftf * (cap / tower_cap.max(MIN_PLATE)).ceil()) {
         let region = intersect(&podium, &ctx.slice(env, z));
         let angles = candidate_angles(&region, 5.0, Some(ctx.entry_angle));
         let Some(r) = best_rect(&region, &angles, RASTER, raw, Some(ctx.entry_angle)) else { continue };
@@ -508,10 +555,11 @@ fn podium_tower(ctx: &Ctx, env: &Envelope) -> Result<Candidate, Unfit> {
             if j < p {
                 (PODIUM_FLOOR_HEIGHT, lobby_then(j, FloorUse::Parking), &podium)
             } else {
-                (FLOOR_HEIGHT, FloorUse::Residential, &tower)
+                (ctx.ftf, ctx.upper, &tower)
             }
         });
         if floors.len() <= p {
+            capped |= stop == Stop::FloorAreaCap;
             continue;
         }
         let c = Candidate { floors, stop, class_gen: env.class };
@@ -521,6 +569,7 @@ fn podium_tower(ctx: &Ctx, env: &Envelope) -> Result<Candidate, Unfit> {
     }
     match best {
         Some(b) => Ok(b),
+        None if found && capped => Err(unfit("no_room_for_tower", "The podium uses all the floor area allowed, so no tower fits above it")),
         None if found => Err(unfit("no_room_for_tower", "The height limit leaves no room for a tower above the podium")),
         None => Err(unfit(
             "tower_too_small",
@@ -580,7 +629,7 @@ fn finish(ctx: &Ctx, strategy: MassingStrategy, c: Candidate) -> Design {
     let class = class_for(height, gfa);
     let ground = coverage(&c.floors);
     let open_space = (a.plot.area - ground).max(0.0);
-    let min_open = (a.zone.osr * gfa).max(RESIDENTIAL_OPEN_SPACE * a.plot.area);
+    let min_open = (a.zone.osr * gfa).max(a.building_type.open_space_floor() * a.plot.area);
     let slice = |env: &Envelope, z: f64| ctx.slice(env, z);
     let checks = checks::checklist(
         a,
@@ -591,17 +640,30 @@ fn finish(ctx: &Ctx, strategy: MassingStrategy, c: Candidate) -> Design {
     let gen_env = a.envelope(c.class_gen).expect("generated in an existing envelope");
     let (gfa_cap, gfa_cap_exclusive) = ctx.gfa_cap(gen_env);
 
-    let residential_area: f64 = c.floors.iter().filter(|f| f.use_ == FloorUse::Residential).map(|f| f.exact).sum();
-    let parking_area: f64 = c.floors.iter().filter(|f| f.use_ == FloorUse::Parking).map(|f| f.exact).sum();
+    let area_of = |u: FloorUse| -> f64 { c.floors.iter().filter(|f| f.use_ == u).map(|f| f.exact).sum() };
+    let residential_area = area_of(FloorUse::Residential);
+    let office_area = area_of(FloorUse::Office);
+    let parking_area = area_of(FloorUse::Parking);
     let units = (residential_area * NET_TO_GROSS / AVG_UNIT).floor() as usize;
     let large_building = gfa > LARGE_GFA || c.floors.iter().any(|f| f.exact > LARGE_GFA) || (height >= LARGE_HEIGHT && gfa > LARGE_GFA_TALL);
     // every unit is at the 35 m² average, so none reaches 60 m² (P-01 gives no cars)
     let parking_by_units = if AVG_UNIT >= PARKING_UNIT_MIN { units } else { 0 };
     let parking_by_area = if large_building { ((gfa - parking_area) / PARKING_AREA_PER_CAR).ceil().max(0.0) as usize } else { 0 };
+    let parking_by_use = match a.building_type {
+        BuildingType::Condo => parking_by_units,
+        BuildingType::Office if gfa >= OFFICE_PARKING_MIN_GFA => ((gfa - parking_area) / OFFICE_PARKING_AREA_PER_CAR).ceil().max(0.0) as usize,
+        BuildingType::Office => 0,
+    };
+    let (eia_required, eia_estimated) = match a.building_type {
+        BuildingType::Condo => (units >= EIA_UNITS || gfa >= EIA_AREA, false),
+        BuildingType::Office => (gfa >= OFFICE_EIA_AREA, true),
+    };
     let estimates = Estimates {
         units,
         residential_area: r2(residential_area),
-        parking: parking_by_units.max(parking_by_area),
+        office_area: r2(office_area),
+        parking: parking_by_use.max(parking_by_area),
+        parking_by_use,
         parking_by_units,
         parking_by_area,
         parking_capacity: (parking_area / PARKING_GROSS_PER_CAR).floor() as usize,
@@ -609,6 +671,7 @@ fn finish(ctx: &Ctx, strategy: MassingStrategy, c: Candidate) -> Design {
     let mesh = design_mesh(&c.floors);
     Design {
         strategy,
+        building_type: a.building_type,
         class,
         generated_in: c.class_gen,
         entry_edge: ctx.entry,
@@ -626,7 +689,9 @@ fn finish(ctx: &Ctx, strategy: MassingStrategy, c: Candidate) -> Design {
         estimates,
         large_building,
         extra_large: gfa >= EXTRA_LARGE_GFA,
-        eia_required: units >= EIA_UNITS || gfa >= EIA_AREA,
+        eia_required,
+        eia_estimated,
+        use_limit: ctx.use_limit.clone(),
         stopped_by: c.stop,
         failed: checks.len() - passed,
         passed,
@@ -657,7 +722,14 @@ pub fn designs(a: &Analysis, opts: &DesignOptions) -> Vec<DesignResult> {
     let (p, q) = (a.plot.ring[entry], a.plot.ring[(entry + 1) % n]);
     let l = len(sub(q, p));
     let inward = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
-    let ctx = Ctx { a, opts, entry, inward, entry_angle: (q[1] - p[1]).atan2(q[0] - p[0]), cache: RefCell::new(HashMap::new()) };
+    let (ftf, upper) = typical_floor(a.building_type);
+    let use_limit = checks::use_limit(a, opts.near_station);
+    if !use_limit.modelled {
+        // the zone's rule for this type was not read: say so rather than pass
+        let reason = unfit("use_not_modelled", "Office rules for this zone are not in the tool yet");
+        return MassingStrategy::ALL.iter().map(|&s| DesignResult::Unfit { strategy: s, reason: reason.clone() }).collect();
+    }
+    let ctx = Ctx { a, opts, entry, inward, entry_angle: (q[1] - p[1]).atan2(q[0] - p[0]), ftf, upper, use_limit, cache: RefCell::new(HashMap::new()) };
     MassingStrategy::ALL
         .iter()
         .map(|&s| {

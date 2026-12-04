@@ -101,6 +101,8 @@ pub struct Analysis {
     /// edges in CCW order (matching `plot.ring`)
     pub edges: Vec<Edge>,
     pub zone: Zone,
+    /// what the building is for (condo unless asked otherwise)
+    pub building_type: BuildingType,
     pub highrise: HighriseAccess,
     /// one per allowed height class, in order Low, Mid, High
     pub envelopes: Vec<Envelope>,
@@ -291,8 +293,15 @@ fn road_limits(ring: &[Pt], edges: &[Edge], groups: &[RoadGroup]) -> Vec<Limit> 
     out
 }
 
-/// Full analysis of a site: validation, then the allowed space and caps for each height class.
+/// Full analysis of a site for a condo: validation, then the allowed space and caps for each
+/// height class.
 pub fn analyse(input: &SiteInput, bounds: Option<&[Pt]>) -> Result<Analysis, PlotError> {
+    analyse_as(input, bounds, BuildingType::Condo)
+}
+
+/// Full analysis of a site for a building type. The allowed space is the same for every type; the
+/// open space floor in the caps depends on it (and the designs and checks read it from here).
+pub fn analyse_as(input: &SiteInput, bounds: Option<&[Pt]>, building_type: BuildingType) -> Result<Analysis, PlotError> {
     let plot = validate_plot(&input.plot, bounds)?;
     let n = plot.ring.len();
     if input.edges.len() != n {
@@ -346,9 +355,9 @@ pub fn analyse(input: &SiteInput, bounds: Option<&[Pt]>) -> Result<Analysis, Plo
         if footprint.is_empty() {
             warnings.push(Warning::EmptyEnvelope { class });
         }
-        let caps = Caps::new(plot.area, &input.zone, class, highrise.allows_over_30000);
+        let caps = Caps::for_type(plot.area, &input.zone, class, highrise.allows_over_30000, building_type);
         envelopes.push(Envelope::new(class, d, footprint, limits, caps));
     }
 
-    Ok(Analysis { plot, edges, zone: input.zone.clone(), highrise, envelopes, warnings })
+    Ok(Analysis { plot, edges, zone: input.zone.clone(), building_type, highrise, envelopes, warnings })
 }
