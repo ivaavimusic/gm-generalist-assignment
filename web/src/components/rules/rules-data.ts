@@ -31,48 +31,46 @@ export function ruleRows(a: Analysis, e: EnvelopeResult): RuleRow[] {
     {
       label: "Zone",
       value: `${a.zone.code}, FAR ${a.zone.far}`,
-      note: `Open space at least ${(a.zone.osr * 100).toLocaleString()}% of floor area`,
+      note: `Open space ${(a.zone.osr * 100).toLocaleString()}% of floor area`,
       source: "City plan 2556",
     },
     {
       label: "Floor area",
       value: `${e.max_gfa_exclusive ? "under" : "up to"} ${m2(e.max_gfa)}`,
       note: e.max_gfa_exclusive
-        ? "At 10,000 m² the building becomes extra large and needs the high-rise rules"
-        : `FAR ${e.max_gfa / a.plot.area < a.zone.far - 1e-6 ? (e.max_gfa / a.plot.area).toFixed(2) : a.zone.far} times the ${m2(a.plot.area)} plot`,
+        ? "10,000 m² and up counts as high-rise"
+        : `${e.max_gfa / a.plot.area < a.zone.far - 1e-6 ? (e.max_gfa / a.plot.area).toFixed(2) : a.zone.far} times the plot area`,
       source: e.max_gfa_exclusive ? "Reg 33" : "City plan 2556",
     },
     {
       label: "Height",
       value: `up to ${m(e.max_height, 2)}`,
-      note: widest
-        ? `At most twice the distance to the far side of the road${e.class === "high" ? "" : `, and ${CLASS_LABEL[e.class].toLowerCase()} for this size`}`
-        : "No road marked, so only the size limit applies",
+      note: widest ? "Twice the distance across the road" : "Size limit only, no road marked",
       source: widest ? "Reg 55 cl.44" : "Reg 33 cl.1",
     },
   ];
   if (roadSetback) {
-    rows.push({ label: "From the road", value: roadSetback, note: "Building line back from the road edge", source: e.class === "high" ? "Reg 33 cl.4" : "Reg 55 cl.41" });
+    rows.push({ label: "From the road", value: roadSetback, note: "Back from the road edge", source: e.class === "high" ? "Reg 33 cl.4" : "Reg 55 cl.41" });
   }
   if (otherSetback) {
-    rows.push({ label: "From neighbours", value: otherSetback, note: "Walls with windows or balconies", source: e.class === "high" ? "Reg 33 cl.4" : "Reg 55 cl.50" });
+    rows.push({ label: "From neighbours", value: otherSetback, note: "Walls with windows", source: e.class === "high" ? "Reg 33 cl.4" : "Reg 55 cl.50" });
   }
   rows.push(
     {
       label: "Open space",
       value: `at least ${m2(e.min_open_space)}`,
-      note: `At full floor area, so the ground footprint is at most ${m2(e.max_footprint)}`,
+      note: `Footprint at most ${m2(e.max_footprint)}`,
       source: "City plan 2556, BMA 2544",
     },
-    { label: "Permeable ground", value: `at least ${m2(e.min_permeable)}`, note: "Half the open space, for planting", source: "City plan 2556" },
+    { label: "Permeable ground", value: `at least ${m2(e.min_permeable)}`, note: "Half the open space, planted", source: "City plan 2556" },
   );
   if (e.class === "high" || !a.highrise.allowed) {
     rows.push({
       label: "High-rise access",
       value: a.highrise.allowed ? "met" : "not met",
       note: a.highrise.allowed
-        ? `${m(a.highrise.frontage)} of frontage on a ${m(a.highrise.width)} road`
-        : "Needs 12 m of frontage on a public road at least 10 m wide",
+        ? `${m(a.highrise.frontage)} on a ${m(a.highrise.width)} road`
+        : "Needs 12 m on a road 10 m wide",
       source: "Reg 33 cl.2",
     });
   }

@@ -231,6 +231,18 @@
 }
 .map-status[data-tone="error"] { color: var(--destructive); }
 
+/* rules list: label and value on one line, a short note under it with its source on the right */
+.rules-list { display: flex; flex-direction: column; }
+.rules-row {
+  display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 1px;
+  padding: 8px 0; border-top: 1px solid var(--border);
+}
+.rules-row:first-child { border-top: 0; padding-top: 0; }
+.rules-row dt { font-size: 0.875rem; color: var(--muted-foreground); }
+.rules-value { font-size: 0.875rem; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.rules-note { font-size: 0.75rem; color: var(--muted-foreground); }
+.rules-source { font-size: 0.6875rem; color: var(--muted-foreground); opacity: 0.8; text-align: right; align-self: end; white-space: nowrap; }
+
 /* action bar above the selected plot (rotate, delete), positioned from the map in px */
 .plot-actions {
   position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 14px));
@@ -244,7 +256,7 @@
 
 /* floating panels on the right, beside the map buttons (rules, designs). Phones: along the bottom. */
 .map-overlay {
-  position: absolute; z-index: 2; right: 56px; top: 12px; width: 340px;
+  position: absolute; z-index: 2; right: 56px; top: 12px; width: 360px;
   max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }

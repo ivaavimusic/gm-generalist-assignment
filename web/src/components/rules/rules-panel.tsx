@@ -1,6 +1,5 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveAnalysisContext } from "@/components/draw";
@@ -25,7 +24,7 @@ export function RulesPanel() {
         <CardTitle>
           <span className="mono">Rules</span>
         </CardTitle>
-        <CardDescription>What this plot allows, by building size</CardDescription>
+        <CardDescription>What this plot allows</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <Tabs value={current} onValueChange={(v) => setHeightClass(v as HeightClass)}>
@@ -40,19 +39,13 @@ export function RulesPanel() {
         {env.footprint_area <= 0 && (
           <p className="text-sm text-destructive">Setbacks for this size leave no buildable area</p>
         )}
-        <dl className="flex flex-col gap-2.5">
+        <dl className="rules-list">
           {rows.map((r) => (
-            <div key={r.label} className="flex flex-col gap-0.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-sm text-muted-foreground">{r.label}</dt>
-                <dd className="text-sm font-medium tabular-nums">{r.value}</dd>
-              </div>
-              <div className="flex items-start justify-between gap-3">
-                {r.note && <p className="text-xs text-muted-foreground">{r.note}</p>}
-                <span className="shrink-0">
-                  <Badge variant="outline">{r.source}</Badge>
-                </span>
-              </div>
+            <div key={r.label} className="rules-row">
+              <dt>{r.label}</dt>
+              <dd className="rules-value">{r.value}</dd>
+              <dd className="rules-note">{r.note}</dd>
+              <dd className="rules-source mono">{r.source}</dd>
             </div>
           ))}
         </dl>
