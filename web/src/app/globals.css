@@ -154,6 +154,43 @@
   .serif { font-family: var(--font-serif); letter-spacing: -0.01em; }
 }
 
+/* map: full-size map in a panel; the four edges fade and blur like a curved surface.
+ Not in a layer on purpose: MapLibre's own CSS is unlayered and would otherwise win. */
+.map-panel { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 0; }
+.map-panel > .map-stage { position: absolute; inset: 0; background: var(--background); }
+.map-stage {
+  --map-fade: clamp(28px, 6vw, 72px);
+  --map-blur: clamp(36px, 8vw, 96px);
+}
+.map-stage .maplibregl-canvas {
+  --edge-x: linear-gradient(to right, transparent, #000 var(--map-fade), #000 calc(100% - var(--map-fade)), transparent);
+  --edge-y: linear-gradient(to bottom, transparent, #000 var(--map-fade), #000 calc(100% - var(--map-fade)), transparent);
+  -webkit-mask-image: var(--edge-x), var(--edge-y);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--edge-x), var(--edge-y);
+  mask-composite: intersect;
+}
+.map-stage::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  --edge-x: linear-gradient(to right, #000, transparent var(--map-blur), transparent calc(100% - var(--map-blur)), #000);
+  --edge-y: linear-gradient(to bottom, #000, transparent var(--map-blur), transparent calc(100% - var(--map-blur)), #000);
+  -webkit-mask-image: var(--edge-x), var(--edge-y);
+  mask-image: var(--edge-x), var(--edge-y);
+}
+/* MapLibre controls follow the tokens */
+.map-stage .maplibregl-ctrl-group,
+.map-stage .maplibregl-ctrl-attrib,
+.map-stage .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--background); color: var(--muted-foreground); box-shadow: 0 0 0 1px var(--border);
+}
+.map-stage .maplibregl-ctrl-group { border-radius: calc(var(--radius) * 0.6); overflow: hidden; }
+.map-stage .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
+.map-stage .maplibregl-ctrl-attrib a { color: var(--muted-foreground); }
+.dark .map-stage .maplibregl-ctrl-group button .maplibregl-ctrl-icon,
+.dark .map-stage .maplibregl-ctrl-attrib-button { filter: invert(1); }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
