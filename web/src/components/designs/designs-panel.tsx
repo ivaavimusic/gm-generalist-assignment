@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
@@ -11,13 +11,15 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useLiveAnalysisContext, usePlot } from "@/components/draw";
 import type { Design, DesignResult } from "@/lib/engine";
 import { checksText, checkValues, designRows, far, floorsText, m, m2, sortedChecks, STRATEGIES, STRATEGY_LETTER, STRATEGY_NAME } from "./design-data";
-import { DesignFigure } from "./design-figure";
+import { DesignFigure, figureBox, type FigureBox } from "./design-figure";
 import { useDesigns } from "./designs-context";
 
 // sideways trackpad swipes scroll the cards (up and down still scrolls the panel)
 const WHEEL = [WheelGesturesPlugin()];
 
-function DesignCard({ d, selected, onPick }: { d: DesignResult; selected: boolean; onPick: () => void }) {
+type Fig = { plot: [number, number][]; box: FigureBox } | null;
+
+function DesignCard({ d, selected, onPick, fig }: { d: DesignResult; selected: boolean; onPick: () => void; fig: Fig }) {
   return (
     <button type="button" className="design-card" aria-pressed={selected} onClick={onPick}>
       <span className="design-card-name">
@@ -26,7 +28,7 @@ function DesignCard({ d, selected, onPick }: { d: DesignResult; selected: boolea
       </span>
       {d.status === "fit" ? (
         <>
-          <DesignFigure d={d} />
+          {fig && <DesignFigure d={d} plot={fig.plot} box={fig.box} />}
           <span className="design-card-line">
             {m(d.height)}, {floorsText(d.floors.length)}
           </span>
@@ -90,11 +92,32 @@ export function DesignsPanel() {
   const [api, setApi] = useState<CarouselApi>();
   const [open, setOpen] = usePanelOpen("designs");
 
+  // fade a side of the carousel only when there are more cards that way
+  const [edges, setEdges] = useState({ prev: false, next: false });
+  useEffect(() => {
+    if (!api) return;
+    const on = () => setEdges({ prev: api.canScrollPrev(), next: api.canScrollNext() });
+    on();
+    api.on("scroll", on).on("reInit", on).on("select", on);
+    return () => {
+      api.off("scroll", on).off("reInit", on).off("select", on);
+    };
+  }, [api]);
+
   // bring the picked card into view (phones show about two at a time)
   useEffect(() => {
     if (!api || !selected) return;
     api.scrollTo(STRATEGIES.indexOf(selected));
   }, [api, selected]);
+
+  // the plot in the designs' local metres, and one scale for all the figures
+  const fig = useMemo<Fig>(() => {
+    if (!result?.ok || !input) return null;
+    const { lon0, lat0, kx, ky } = result.frame;
+    const plot = input.plot.map(([lon, lat]) => [(lon - lon0) * kx, (lat - lat0) * ky] as [number, number]);
+    const box = figureBox(result.designs.filter((d): d is Design => d.status === "fit"), plot);
+    return box ? { plot, box } : null;
+  }, [result, input]);
 
   if (!ring) return null;
   if (result && !result.ok) return null; // the plot itself is not valid; the status line says why
@@ -128,11 +151,11 @@ export function DesignsPanel() {
         {failed && !result && <p className="text-sm text-destructive">Designs could not be worked out</p>}
         {!result && !failed && <p className="text-sm text-muted-foreground">Working out designs</p>}
         {list.length > 0 && (
-          <Carousel setApi={setApi} opts={{ align: "start", containScroll: "trimSnaps" }} plugins={WHEEL} aria-label="Designs">
+          <Carousel setApi={setApi} opts={{ align: "start", containScroll: "trimSnaps" }} plugins={WHEEL} aria-label="Designs" data-fade-prev={edges.prev || undefined} data-fade-next={edges.next || undefined}>
             <CarouselContent className="-ml-2">
               {list.map((d) => (
                 <CarouselItem key={d.strategy} className="basis-[46%] pl-2">
-                  <DesignCard d={d} selected={selected === d.strategy} onPick={() => select(selected === d.strategy ? null : d.strategy)} />
+                  <DesignCard d={d} fig={fig} selected={selected === d.strategy} onPick={() => select(selected === d.strategy ? null : d.strategy)} />
                 </CarouselItem>
               ))}
             </CarouselContent>

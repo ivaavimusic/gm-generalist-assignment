@@ -396,10 +396,15 @@
 .design-card:hover { background: var(--muted); }
 .design-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .design-card[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--foreground); }
+/* carousel edges fade where more cards are hidden */
+.designs-panel [data-slot="carousel-content"] { --fade-l: 0px; --fade-r: 0px; mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); }
+.designs-panel [data-fade-prev] [data-slot="carousel-content"] { --fade-l: 28px; }
+.designs-panel [data-fade-next] [data-slot="carousel-content"] { --fade-r: 28px; }
 /* the small isometric figure on a design card: tops light, walls in two shades, from the theme */
-.design-figure { display: block; width: 100%; height: 72px; margin: 4px 0 6px; }
+.design-figure { display: block; width: 100%; height: 84px; margin: 4px 0 6px; }
 .design-figure polygon { stroke: var(--foreground); stroke-opacity: 0.55; stroke-width: 0.75; stroke-linejoin: round; }
 .design-figure [data-tone="top"] { fill: var(--card); }
+.design-figure [data-tone="ground"] { fill: color-mix(in oklab, var(--foreground) 5%, var(--card)); stroke-dasharray: 3 2; stroke-opacity: 0.4; }
 .design-figure [data-tone="left"] { fill: color-mix(in oklab, var(--foreground) 10%, var(--card)); }
 .design-figure [data-tone="right"] { fill: color-mix(in oklab, var(--foreground) 22%, var(--card)); }
 .design-card-name { display: flex; align-items: baseline; gap: 6px; font-size: 0.875rem; font-weight: 500; line-height: 1.25; margin-bottom: 2px; }

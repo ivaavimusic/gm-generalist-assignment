@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import type { Design, Floor } from "@/lib/engine";
 
 type P = [number, number];
-type Face = { pts: P[]; depth: number; tone: "top" | "left" | "right" };
+type Face = { pts: P[]; depth: number; tone: "top" | "left" | "right" | "ground" };
 
 const C = Math.cos(Math.PI / 6);
 const S = Math.sin(Math.PI / 6);
@@ -54,24 +54,29 @@ function faces(d: Design): Face[] {
   return fs;
 }
 
-/** A small isometric drawing of a design's massing for its card. */
-export function DesignFigure({ d }: { d: Design }) {
-  const { list, box } = useMemo(() => {
-    const list = faces(d);
-    const xs = list.flatMap((f) => f.pts.map((p) => p[0]));
-    const ys = list.flatMap((f) => f.pts.map((p) => p[1]));
-    const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-    return { list, box };
-  }, [d]);
-  if (!list.length) return null;
-  const pad = Math.max(box.w, box.h) * 0.06;
+export type FigureBox = { x: number; y: number; w: number; h: number };
+
+/** The plot outline on the ground, in local metres. */
+function ground(plot: P[]): Face {
+  return { pts: plot.map((p) => iso(p[0], p[1], 0)), depth: 0, tone: "ground" as Face["tone"] };
+}
+
+/** One box that fits every design and the plot, so the cards share a scale and compare honestly. */
+export function figureBox(designs: Design[], plot: P[]): FigureBox | null {
+  const pts = [...designs.flatMap((d) => faces(d)), ...(plot.length ? [ground(plot)] : [])].flatMap((f) => f.pts);
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  const pad = Math.max(box.w, box.h) * 0.05;
+  return { x: box.x - pad, y: box.y - pad, w: box.w + 2 * pad, h: box.h + 2 * pad };
+}
+
+/** A small isometric drawing of a design's massing on its plot, at the scale shared by all the cards. */
+export function DesignFigure({ d, plot, box }: { d: Design; plot: P[]; box: FigureBox }) {
+  const list = useMemo(() => [...(plot.length ? [ground(plot)] : []), ...faces(d)], [d, plot]);
   return (
-    <svg
-      className="design-figure"
-      viewBox={`${box.x - pad} ${box.y - pad} ${box.w + 2 * pad} ${box.h + 2 * pad}`}
-      preserveAspectRatio="xMidYMax meet"
-      aria-hidden
-    >
+    <svg className="design-figure" viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} preserveAspectRatio="xMidYMax meet" aria-hidden>
       {list.map((f, i) => (
         <polygon key={i} points={f.pts.map((p) => p.join(",")).join(" ")} data-tone={f.tone} vectorEffect="non-scaling-stroke" />
       ))}
