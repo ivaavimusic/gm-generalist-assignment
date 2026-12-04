@@ -209,7 +209,7 @@ export function engineReady(): Promise<string> {
   return readyPromise!;
 }
 
-function call<T>(op: "analyse" | "designs", input: SiteInput): Promise<{ result: T; ms: number }> {
+function call<T>(op: "analyse" | "designs" | "live" | "site", input: unknown): Promise<{ result: T; ms: number }> {
   const w = getWorker();
   const id = nextId++;
   return new Promise((resolve, reject) => {
@@ -258,6 +258,133 @@ export function createLiveAnalyser(
     }
   };
   return (input: SiteInput) => {
+    if (busy) queued = input;
+    else void run(input);
+  };
+}
+
+// ---------- site lookup (BMA roads and zones) and the live call ----------
+
+export type WidthSource = "official" | "surface" | "lanes" | "default";
+
+/** A BMA road found along one plot edge. */
+export type RoadMatch = {
+  /** road id (records of one road share it) */
+  road: number;
+  /** BMA record id */
+  feature: number;
+  name: string | null;
+  /** right of way in metres */
+  width: number;
+  width_source: WidthSource;
+  estimated: boolean;
+  centreline_offset: number;
+  coverage: number;
+  angle_deg: number;
+  confidence: number;
+};
+
+export type RoadSummary = { road: number; name: string | null; width: number; estimated: boolean; edges: number[]; frontage: number };
+export type ZoneInfo = { code: string; subzone: string; far: number; osr: number; colour: string | null };
+
+export type SiteWarning =
+  | { code: "no_road_edge" }
+  | { code: "estimated_road_width"; road: number }
+  | { code: "low_confidence_road"; edge: number; confidence: number }
+  | { code: "plot_overlaps_road"; edge: number; road: number }
+  | { code: "outside_zone_data" }
+  | { code: "partly_outside_zone_data"; share_outside: number }
+  | { code: "crosses_zone_boundary"; zones: string[]; used: string }
+  | { code: "near_zone_boundary"; zone: string; distance: number }
+  | { code: "zone_source_conflict"; subzone: string; layer_far: number; layer_osr: number; regulation_far: number; regulation_osr: number };
+
+/** What the BMA data says about a plot. Edges are in the order given (not CCW). */
+export type Site = {
+  frame: Analysis["frame"];
+  plot: Pt[];
+  area: number;
+  edges: { index: number; length: number; road: RoadMatch | null }[];
+  /** widest first */
+  roads: RoadSummary[];
+  needs_entry_choice: boolean;
+  zone: ZoneInfo | null;
+  zones: { zone: ZoneInfo; share: number }[];
+  warnings: SiteWarning[];
+};
+
+export type SiteResult = { ok: true; site: Site } | { ok: false; error: { code: string } };
+
+export type EdgeInfo = {
+  /** detected from the BMA roads, set by the user, or nothing found (neighbour) */
+  source: "detected" | "user" | "default";
+  /** the BMA road along this edge, even when the user overrode it */
+  detected: RoadMatch | null;
+  name: string | null;
+  /** the width in use is a guess */
+  estimated: boolean;
+};
+
+/** What the analysis ran with, in input order. Pass it to `designs()` as is. */
+export type ResolvedInput = SiteInput & {
+  /** input edge the entry is on: the user's pick if it is a road, otherwise the widest road */
+  entry_edge: number | null;
+  info: EdgeInfo[];
+  zone_detected: boolean;
+  needs_entry_choice: boolean;
+};
+
+export type LiveInput = {
+  plot: LonLat[];
+  /** one per edge, null to use the BMA data */
+  overrides: (Edge | null)[];
+  /** zone set by hand, null to use the BMA data */
+  zone: Zone | null;
+  /** used when the plot is outside the zone data */
+  fallback_zone: Zone;
+  /** input edge the user picked as the entry */
+  entry: number | null;
+  bounds?: LonLat[];
+};
+
+export type LiveResult =
+  | { ok: true; site: SiteResult; input: ResolvedInput; analysis: EngineResult }
+  | { ok: false; error: PlotError };
+
+/** Road ids at or above this were marked by hand (not BMA roads). */
+export const USER_ROAD_ID = 900_000;
+/** Width given to an edge marked as a road by hand. */
+export const DEFAULT_ROAD_WIDTH = 6;
+
+/** Find the roads and zone, merge the user's choices and run the analysis, in one worker call. */
+export function live(input: LiveInput): Promise<{ result: LiveResult; ms: number }> {
+  return call<LiveResult>("live", input);
+}
+
+/** The site lookup alone; `repeat` runs it that many times and `ms` is the time per run. */
+export function siteLookup(plot: LonLat[], repeat = 1): Promise<{ result: SiteResult; ms: number }> {
+  return call<SiteResult>("site", { plot, repeat });
+}
+
+/** Latest-wins runner for `live`, like `createLiveAnalyser`. */
+export function createLiveSite(onResult: (r: { result: LiveResult; ms: number }) => void, onError?: (e: unknown) => void) {
+  let busy = false;
+  let queued: LiveInput | null = null;
+  const run = async (input: LiveInput) => {
+    busy = true;
+    try {
+      onResult(await live(input));
+    } catch (e) {
+      onError?.(e);
+    } finally {
+      busy = false;
+      if (queued) {
+        const next = queued;
+        queued = null;
+        void run(next);
+      }
+    }
+  };
+  return (input: LiveInput) => {
     if (busy) queued = input;
     else void run(input);
   };

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { SiteOverlay } from "@/components/site/site-overlay";
 import { PlotActions } from "./plot-actions";
 import { PlotStatus } from "./plot-status";
 import { ToolRail } from "./tool-rail";
@@ -15,6 +16,7 @@ export function PlotWorkspace({ children }: { children?: ReactNode }) {
   return (
     <>
       <ToolRail d={d} />
+      <SiteOverlay d={d} />
       <TransformOverlay d={d} g={g} />
       <PlotActions d={d} g={g} />
       <PlotStatus d={d} />

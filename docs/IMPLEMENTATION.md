@@ -33,7 +33,7 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 ## 2. Browser bridge (`crates/engine-wasm`, `web/public/engine`, `web/src/lib/engine.ts`)
 
 - `engine-wasm` exposes `analyse_json(input) -> output` and `designs_json(input) -> output` (section 8), all JSON strings. Input takes the plot in longitude and latitude; the bridge picks the plot centre as origin and returns everything in metres plus the `frame` to convert back (`toLonLat` in `engine.ts`).
-- Build: `cd web && npm run engine:build` (runs `scripts/build_engine_wasm.sh`, wasm-bindgen 0.2.130, web target). Output in `web/public/engine/` is committed, so a web deploy needs no Rust toolchain. Size 165 KB gzipped with designs (budget 300 KB).
+- Build: `cd web && npm run engine:build` (runs `scripts/build_engine_wasm.sh`, wasm-bindgen 0.2.130, web target). Output in `web/public/engine/` is committed, so a web deploy needs no Rust toolchain. Size 197 KB gzipped with designs and the site lookup (budget 300 KB).
 - `worker.js` is a module Web Worker served as a static asset (no bundler wasm setup). `engine.ts` gives typed results, `analyse()` returning a promise, and `createLiveAnalyser()`, which keeps only the newest input while a call is running so dragging never queues up stale work.
 - Errors come back as `{ ok: false, error: { code, ... } }` with the same codes as `PlotError`.
 - Live check page: `/engine-check` (sample 40 x 30 m plot on a 24 m road). The time shown there (about 5 to 10 ms) includes worker messaging, JSON in and out, and the first-call warm-up of the wasm. The engine itself is about 0.2 ms; JSON will be trimmed when the map sends updates on every pointer move.
@@ -64,7 +64,7 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 - Presets are rounded to 8 decimals (about 1 mm) because Terra Draw refuses coordinates with more than 9.
 - Floating panels sit in `.map-overlay` (global rule in `globals.css`): top left on desktop, along the top on phones clear of the map buttons.
 - Tested in the browser: each preset gives its exact area (1,200, 1,452 and 1,152 m²), pen drawing replaces the plot, a crossing click is refused with the message, phone width works.
-- Not yet: edges are all treated as neighbours until road detection (`crates/site`) is wired in; the zone defaults to ย.9 until the zone lookup is wired in.
+- Roads and zone are found automatically (section 9); the zone falls back to ย.9 only outside the zone data.
 ### Workspace UI (4 Dec evening, founder feedback)
 
 - Left tool rail (top left, like Canva): icons only, labels slide out on hover with a fine pointer or on keyboard focus. Select and edit, Draw, Rectangle, L shape, Trapezoid, Clear, light and dark switch.
@@ -98,7 +98,7 @@ Files: `geometry.ts` (local metres, frame box, rotate, scale), `use-transform-ge
 
 ## 6. Site data (`crates/site`, Rust)
 
-Turns a drawn plot (longitude and latitude) into the engine's inputs from the official BMA extract, so the user only draws. No file access; the caller passes the GeoJSON text. Builds for `wasm32-unknown-unknown`; the bridge is not wired yet.
+Turns a drawn plot (longitude and latitude) into the engine's inputs from the official BMA extract, so the user only draws. No file access; the caller passes the GeoJSON text. Builds for `wasm32-unknown-unknown`; wired into the browser through `engine-wasm` (section 9).
 
 | Module | Job |
 |---|---|
@@ -175,6 +175,29 @@ The three designs from section 8, live in the app: a carousel under the rules pa
 - **Checked** (4 Dec, dev build, Chromium, M4): numbers in the cards match `/engine-check` exactly for its sample plot (A 17 floors 51.0 m 8,368 m² FAR 7.00, B 18 floors 54.0 m, C 27 floors 87.0 m 7,089 m² FAR 5.93, all 11 of 11). Ground floor of the placed design sits 3.0 m inside every edge of a 40 x 30 m plot with 3 m setbacks (projected corners compared with the plot ring). Release to designs on screen 50 to 90 ms (engine 15 to 20 ms of that); exactly one run per release, none while held. Switching designs makes no engine call (one or two frames).
 - **Dev hooks.** `window.__gmDesignsResult` (last result) and `window.__gmDesigns` (release to shown times), development only.
 - **Not yet.** Entry side and the near-station flag are not passed (defaults: widest road, no station) until the roads work adds them to the plot state. No level 2 detail (glass, cores, balconies).
+## 10. Roads and zone in the browser (`crates/engine-wasm/src/live.rs`, `web/src/components/site`)
+
+The plot's roads and zone are found from the BMA data on every change and fill the engine inputs before it runs, in one worker call. The user can correct any edge.
+
+- **Bridge.** `site_init(roads, zones)` loads the full BMA extract once (the worker fetches `/data/thonglor/roads.geojson` and `zones.geojson` beside the wasm). `live_json({ plot, overrides, zone, fallback_zone, entry })` runs `SiteData::analyse`, merges the user's choices and runs the analysis, returning `{ ok, site, input, analysis }`. `site_json(plot)` gives the lookup alone. Worker ops `"live"` and `"site"` (`repeat` for timing); TS `live()`, `siteLookup()`, `createLiveSite()` and the `Site`, `ResolvedInput`, `EdgeInfo` types in `engine.ts`.
+- **Merging.** Per edge: the user's edge if set (a width edit on a detected road keeps the detected edge and changes only its width), else the detected road from `Site::engine_edges()`, else a neighbour. Zone: the user's, else the BMA zone (`engine_zone()`), else the fallback. Entry: the user's pick if it is a road edge, else the engine's `default_entry` mapped to input order. `info` says where each edge came from and whether its width is estimated.
+- **State.** `usePlot()`: `ring`, `overrides`, `zoneOverride`, `entry`, `setOverrides`, `setZone`, `setEntry`, `resetEdits` (called when a new plot is drawn or placed). `useLiveAnalysisContext()`: `result`, `site`, `input` (pass to `designs()`), `ms`, `failed`.
+- **On the map** (`SiteOverlay`, mounted in `PlotWorkspace`). Road edges drawn as a 6 px line (`gm-site-road`), with a label (short name and width) beside each. Every edge has an invisible 18 px hit line (`gm-site-edge-hit`) and an anchor button (keyboard reachable). Clicking a label or an edge opens a Popover: name, a road or neighbour switch, the width (editable, Estimated tag), the setback and the height at the building line for the class in the rules panel, and "Use map data" to undo. Under the plot: the zone chip (for example "ย.9-19 · FAR 7") and, when two or more roads touch the plot, an "Entry on" toggle, one per road, default the widest.
+- **Status and rules.** Site warnings in plain words through the status line (`messages.ts`, `statusMessage`), filtered by what the user set. Rules rows show the sub-zone, the road that governs the height (name and width), and an Estimated badge on height, road setback and high-rise access when the width was estimated.
+
+**Tests.** `cargo test -p engine-wasm --release`: 5 tests on the real extract (Thonglor plot finds the 24 m road on edge 0, zone ย.9-19, FAR 7, high-rise allowed; user width, hand-marked road and entry win; a turned-off road gives no entry; a hand-set zone wins; outside the data uses the fallback; a two-corner plot still answers; `site_json`).
+
+**Checked in the browser** (dev server, Chromium, scripted pen clicks):
+- 30 x 35 m on Thonglor: one road edge, สุขุมวิท 55 (ซอยทองหล่อ) 24 m, zone ย.9-19 FAR 7 (open space 4.5%), High-rise tab on, height up to 106.02 m, popover front setback 6 m and 60 m at the building line (2 x (24 + 6)).
+- Corner of Thonglor and Soi Thonglor 23 (25 x 30 m): two road edges, 24 m and 6 m, "Entry on" with both, default Thonglor; picking the soi sticks. Height note says the wider road governs (96 m).
+- Back lot 50 m behind Thonglor: no road edge, status "No road found along this plot, tap an edge to mark one", High-rise off. Marking an edge from the map gives a 6 m Estimated road (3 m setback, 18 m at the building line); typing 12 m clears the tag, turns High-rise on (6 m, 36 m). Kept after a rotate, cleared by drawing a new plot.
+- Timing: lookup 0.18 ms per call in the worker (2,000 runs, JSON in and out), live call 1.5 ms median against 1.3 ms for the analysis alone, data load 40 ms once.
+
+**Known limits.**
+- On phones the rules sheet covers the lower half of the map; the zone chip and entry choice under the plot can sit beneath it until the map is panned.
+- Popovers stay where they opened while the map moves (they close on the next press outside).
+- Road labels use the Thai official name; no English names in the BMA data.
+- No zone picker in the UI yet (`setZone` exists).
 
 ## Audits
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveAnalysisContext } from "@/components/draw";
@@ -9,14 +10,14 @@ import { useView } from "./view-context";
 
 /** The rules that apply to the current plot, for one building size, each with its source. */
 export function RulesPanel() {
-  const { result } = useLiveAnalysisContext();
+  const { result, input, site } = useLiveAnalysisContext();
   const { heightClass, setHeightClass } = useView();
   if (!result?.ok) return null;
   const available = result.envelopes.map((e) => e.class);
   const current = heightClass && available.includes(heightClass) ? heightClass : defaultClass(result);
   const env = result.envelopes.find((e) => e.class === current);
   if (!env) return null;
-  const rows = ruleRows(result, env);
+  const rows = ruleRows(result, env, input, site);
 
   return (
     <Card size="sm">
@@ -43,7 +44,10 @@ export function RulesPanel() {
           {rows.map((r) => (
             <div key={r.label} className="rules-row">
               <dt>{r.label}</dt>
-              <dd className="rules-value">{r.value}</dd>
+              <dd className="rules-value">
+                {r.estimated && <Badge variant="outline">Estimated</Badge>}
+                {r.value}
+              </dd>
               <dd className="rules-note">{r.note}</dd>
               <dd className="rules-source mono">{r.source}</dd>
             </div>

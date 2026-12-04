@@ -1,30 +1,48 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { createLiveAnalyser, type EngineResult } from "@/lib/engine";
-import { usePlot } from "./plot-context";
+import { createLiveSite, type EngineResult, type ResolvedInput, type SiteResult } from "@/lib/engine";
+import { DEFAULT_ZONE, usePlot } from "./plot-context";
 
-export type LiveAnalysis = { result: EngineResult | null; ms: number | null; failed: boolean };
+export type LiveAnalysis = {
+  result: EngineResult | null;
+  /** the roads and zone the BMA data gives for this plot */
+  site: SiteResult | null;
+  /** what the analysis ran with (BMA data merged with the user's choices); pass to `designs()` */
+  input: ResolvedInput | null;
+  ms: number | null;
+  failed: boolean;
+};
 
+const EMPTY: LiveAnalysis = { result: null, site: null, input: null, ms: null, failed: false };
 const AnalysisContext = createContext<LiveAnalysis | null>(null);
 
-/** Runs the engine once per plot change (newest input wins) and shares the result with every panel. */
+/**
+ * Once per plot change (newest input wins), one worker call finds the roads and zone, merges what
+ * the user set by hand and runs the engine, so the panels never see roads from one plot and
+ * numbers from another.
+ */
 export function AnalysisProvider({ children }: { children: ReactNode }) {
-  const { ring, edges, zone } = usePlot();
-  const [state, setState] = useState<LiveAnalysis>({ result: null, ms: null, failed: false });
+  const { ring, overrides, zoneOverride, entry } = usePlot();
+  const [state, setState] = useState<LiveAnalysis>(EMPTY);
   const run = useMemo(
     () =>
-      createLiveAnalyser(
-        (r) => setState({ result: r.result, ms: r.ms, failed: false }),
+      createLiveSite(
+        ({ result, ms }) =>
+          setState(
+            result.ok
+              ? { result: result.analysis, site: result.site, input: result.input, ms, failed: false }
+              : { ...EMPTY, result: { ok: false, error: result.error }, ms },
+          ),
         () => setState((s) => ({ ...s, failed: true })),
       ),
     [],
   );
   useEffect(() => {
     if (!ring) return;
-    run({ plot: ring, edges: edges.map((e) => e ?? { kind: "neighbour" }), zone });
-  }, [ring, edges, zone, run]);
-  const value = ring ? state : { result: null, ms: null, failed: false };
+    run({ plot: ring, overrides, zone: zoneOverride, fallback_zone: DEFAULT_ZONE, entry });
+  }, [ring, overrides, zoneOverride, entry, run]);
+  const value = ring ? state : EMPTY;
   return <AnalysisContext.Provider value={value}>{children}</AnalysisContext.Provider>;
 }
 

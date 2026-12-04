@@ -53,7 +53,7 @@ function ringOf(f: GeoJSONStoreFeatures | undefined): LonLat[] | null {
 /** Terra Draw on the map: pen, preset shapes and selecting the one plot, with live validation. It holds the outline; the handles write to it through `setOutline`. */
 export function usePlotDrawing() {
   const map = useMap();
-  const { ring, setRing } = usePlot();
+  const { ring, setRing, resetEdits } = usePlot();
   const drawRef = useRef<TerraDraw | null>(null);
   const plotIdRef = useRef<string | number | null>(null);
   const [mode, setMode] = useState<DrawMode>("idle");
@@ -127,6 +127,8 @@ export function usePlotDrawing() {
       plotIdRef.current = id;
       const r = ringOf(f);
       if (r && draw.getMode() !== "select") {
+        // a new plot: what the user set on the old one does not carry over
+        resetEdits();
         setAngle(minAreaAngle(r));
         setCorner(null);
       }
@@ -154,7 +156,7 @@ export function usePlotDrawing() {
       drawRef.current = null;
       plotIdRef.current = null;
     };
-  }, [map, setRing]);
+  }, [map, setRing, resetEdits]);
 
   // follow the theme without restarting the drawing (which would drop the plot)
   useEffect(() => {
@@ -186,6 +188,7 @@ export function usePlotDrawing() {
       const res = out[0];
       if (!res?.valid) return;
       plotIdRef.current = res.id as string;
+      resetEdits();
       setRing(r);
       setAngle(minAreaAngle(r));
       setCorner(null);
@@ -196,7 +199,7 @@ export function usePlotDrawing() {
       draw.selectFeature(res.id as string);
       setMode("edit");
     },
-    [map, setRing],
+    [map, setRing, resetEdits],
   );
 
   const clear = useCallback(() => {
