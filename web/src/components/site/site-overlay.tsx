@@ -1,0 +1,334 @@
+"use client";
+
+import type { FeatureCollection, LineString } from "geojson";
+import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
+import { useEffect, useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useLiveAnalysisContext } from "@/components/draw/analysis-context";
+import { usePlot } from "@/components/draw/plot-context";
+import { boxOf, fromUV } from "@/components/draw/geometry";
+import { useMapTick } from "@/components/draw/use-map-tick";
+import type { usePlotDrawing } from "@/components/draw/use-plot-drawing";
+import { CLASS_LABEL, defaultClass } from "@/components/rules/rules-data";
+import { useView } from "@/components/rules/view-context";
+import { useScenePalette } from "@/components/scene";
+import { DEFAULT_ROAD_WIDTH, USER_ROAD_ID, type Analysis, type Edge, type LonLat, type ResolvedInput } from "@/lib/engine";
+import { ccwOf, edgeRule, fmtWidth, shortRoadName } from "./site-data";
+
+type Drawing = ReturnType<typeof usePlotDrawing>;
+
+export const SITE_LAYER = { source: "gm-site-edges", road: "gm-site-road", hit: "gm-site-edge-hit" } as const;
+
+type EdgeProps = { i: number; road: 0 | 1 };
+
+function edgeLines(input: ResolvedInput | null): FeatureCollection<LineString, EdgeProps> {
+  if (!input) return { type: "FeatureCollection", features: [] };
+  const r = input.plot;
+  return {
+    type: "FeatureCollection",
+    features: input.edges.map((e, i) => ({
+      type: "Feature" as const,
+      geometry: { type: "LineString" as const, coordinates: [r[i], r[(i + 1) % r.length]] },
+      properties: { i, road: e.kind === "road" ? 1 : 0 },
+    })),
+  };
+}
+
+/** Thick line along road edges and an invisible wide line on every edge for clicks. */
+function useEdgeLayers(map: Drawing["map"], input: ResolvedInput | null, onEdge: (i: number) => void, enabled: boolean) {
+  const palette = useScenePalette();
+  const data = useMemo(() => edgeLines(input), [input]);
+
+  useEffect(() => {
+    if (!map) return;
+    map.addSource(SITE_LAYER.source, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({
+      id: SITE_LAYER.road,
+      type: "line",
+      source: SITE_LAYER.source,
+      filter: ["==", ["get", "road"], 1],
+      layout: { "line-cap": "butt" },
+      paint: { "line-width": 6, "line-opacity": 0.55 },
+    });
+    map.addLayer({ id: SITE_LAYER.hit, type: "line", source: SITE_LAYER.source, paint: { "line-width": 18, "line-opacity": 0 } });
+    return () => {
+      try {
+        for (const id of [SITE_LAYER.hit, SITE_LAYER.road]) if (map.getLayer(id)) map.removeLayer(id);
+        if (map.getSource(SITE_LAYER.source)) map.removeSource(SITE_LAYER.source);
+      } catch {
+        // the map was removed first
+      }
+    };
+  }, [map]);
+
+  useEffect(() => {
+    (map?.getSource(SITE_LAYER.source) as GeoJSONSource | undefined)?.setData(data);
+  }, [map, data]);
+
+  useEffect(() => {
+    if (map?.getLayer(SITE_LAYER.road)) map.setPaintProperty(SITE_LAYER.road, "line-color", palette.ink);
+  }, [map, palette]);
+
+  useEffect(() => {
+    if (!map || !enabled) return;
+    const onClick = (e: MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      const i = f?.properties?.i;
+      if (typeof i === "number") onEdge(i);
+    };
+    map.on("click", SITE_LAYER.hit, onClick);
+    return () => {
+      map.off("click", SITE_LAYER.hit, onClick);
+    };
+  }, [map, enabled, onEdge]);
+}
+
+/** A width box that applies on Enter or when left, like the plot size fields. */
+function WidthField({ id, value, onCommit }: { id: string; value: number; onCommit: (v: number) => void }) {
+  const shown = String(Math.round(value * 100) / 100);
+  return (
+    <Input
+      key={shown}
+      id={id}
+      inputMode="decimal"
+      defaultValue={shown}
+      aria-label="Road width in metres"
+      className="site-width"
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          e.currentTarget.value = shown;
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={(e) => {
+        const v = Number(e.currentTarget.value.replace(",", "."));
+        if (Number.isFinite(v) && v >= 2 && v <= 200 && e.currentTarget.value !== shown) onCommit(v);
+        else e.currentTarget.value = shown;
+      }}
+    />
+  );
+}
+
+/** What one edge faces, with the rules that road sets for the current class, and switches to change it. */
+function EdgeDetails({ i, input, analysis }: { i: number; input: ResolvedInput; analysis: Analysis | null }) {
+  const { setOverrides } = usePlot();
+  const { heightClass } = useView();
+  const edge = input.edges[i];
+  const info = input.info[i];
+  const isRoad = edge?.kind === "road";
+  const name = isRoad ? info?.name : null;
+
+  const env = analysis
+    ? (analysis.envelopes.find((e) => e.class === heightClass) ?? analysis.envelopes.find((e) => e.class === defaultClass(analysis)))
+    : null;
+  const rule = analysis && env ? edgeRule(analysis, env, ccwOf(analysis, i)) : null;
+
+  const set = (update: (o: (Edge | null)[]) => void) =>
+    setOverrides((prev) => {
+      const next = prev.length === input.edges.length ? [...prev] : input.edges.map(() => null);
+      update(next);
+      return next;
+    });
+
+  const setRoad = (on: boolean) =>
+    set((o) => {
+      if (!on) o[i] = { kind: "neighbour" };
+      else if (info?.detected) o[i] = null;
+      else o[i] = { kind: "road", road: USER_ROAD_ID + i, width: DEFAULT_ROAD_WIDTH };
+    });
+  // every edge on the same road shares its width
+  const setWidth = (w: number) =>
+    set((o) => {
+      if (edge?.kind !== "road") return;
+      input.edges.forEach((e, j) => {
+        if (e.kind === "road" && e.road === edge.road) o[j] = { kind: "road", road: e.road, width: w };
+      });
+    });
+  const reset = () => set((o) => void (o[i] = null));
+
+  const title = isRoad ? (shortRoadName(name) ?? "Road marked by you") : "Neighbour side";
+  const where =
+    info?.source === "user" ? "Set by you" : info?.source === "detected" ? "From BMA road data" : "No road in the BMA data";
+
+  return (
+    <>
+      <PopoverHeader>
+        <PopoverTitle>{title}</PopoverTitle>
+        <PopoverDescription>{name && shortRoadName(name) !== name ? name : where}</PopoverDescription>
+      </PopoverHeader>
+      <div className="site-row">
+        <Label htmlFor={`site-road-${i}`}>Faces a public road</Label>
+        <Switch id={`site-road-${i}`} checked={isRoad} onCheckedChange={setRoad} />
+      </div>
+      {edge?.kind === "road" && (
+        <div className="site-row">
+          <Label htmlFor={`site-width-${i}`}>Width</Label>
+          <span className="site-value">
+            {info?.estimated && <Badge variant="outline">Estimated</Badge>}
+            <WidthField id={`site-width-${i}`} value={edge.width} onCommit={setWidth} />
+            <span className="site-unit">m</span>
+          </span>
+        </div>
+      )}
+      {rule && env && (
+        <dl className="site-rules">
+          <div className="site-row">
+            <dt>{isRoad ? "Front setback" : "Setback"}</dt>
+            <dd>{fmtWidth(rule.setback)}</dd>
+          </div>
+          <div className="site-row">
+            <dt>Height at the building line</dt>
+            <dd>{fmtWidth(Math.round(rule.height * 100) / 100)}</dd>
+          </div>
+          <p className="site-note">
+            {CLASS_LABEL[env.class]}
+            {rule.by?.kind === "road" && edge?.kind === "road" && rule.by.road !== edge.road ? ", set by the wider road" : ""}
+          </p>
+        </dl>
+      )}
+      {info?.source === "user" && (
+        <div className="site-row">
+          <span className="site-note">{where}</span>
+          <Button variant="ghost" size="xs" onClick={reset}>
+            Use map data
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Roads and zone for the drawn plot: road edges drawn thick with a small name and width label,
+ * a popover per edge (click the label, or the edge on the map), the zone chip under the plot and,
+ * for corner plots, which side the entry is on.
+ */
+export function SiteOverlay({ d }: { d: Drawing }) {
+  const { map, ring, selected, angle } = d;
+  const { result, input, site } = useLiveAnalysisContext();
+  const { entry, setEntry } = usePlot();
+  const [open, setOpen] = useState<number | null>(null);
+  useMapTick(map);
+  const drawing = d.mode === "draw";
+  // the result belongs to the plot on screen only when the corner counts agree
+  const live = input && ring && input.plot.length === ring.length && !drawing ? input : null;
+  useEdgeLayers(map, live, setOpen, !!live);
+  const analysis = result?.ok ? result : null;
+
+  if (!map || !live || !ring) return null;
+
+  const pts = live.plot.map((p) => map.project(p as LonLat));
+  const n = pts.length;
+  const cx = pts.reduce((a, p) => a + p.x, 0) / n;
+  const cy = pts.reduce((a, p) => a + p.y, 0) / n;
+  const size = map.getContainer().getBoundingClientRect();
+
+  // one anchor per edge: the label for a road, an unseen button for a neighbour side (still reachable by keyboard)
+  const anchors = live.edges.map((e, i) => {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    let nx = -(b.y - a.y);
+    let ny = b.x - a.x;
+    const l = Math.hypot(nx, ny) || 1;
+    nx /= l;
+    ny /= l;
+    if (nx * (mx - cx) + ny * (my - cy) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    // past the frame and its side handles
+    const off = e.kind === "road" ? 46 : 0;
+    return { i, e, x: mx + nx * off, y: my + ny * off };
+  });
+
+  // zone chip and entry choice: under the plot, below the action bar when that shows
+  const actions = selected && d.mode === "edit";
+  const box = boxOf(ring, angle);
+  const lowest = actions
+    ? Math.max(...[-1, 1].flatMap((i) => [-1, 1].map((j) => map.project(fromUV(box, [(i * box.w) / 2, (j * box.h) / 2])).y))) + 96
+    : Math.max(...pts.map((p) => p.y)) + 24;
+  const half = Math.min(180, size.width / 2);
+  const barLeft = Math.min(Math.max(cx, half), size.width - half);
+  const barTop = Math.min(lowest, size.height - 132);
+
+  const zone = site?.ok && site.site.zone && live.zone_detected ? site.site.zone.subzone : live.zone.code;
+  // one choice per road: its longest edge
+  const roadChoices = new Map<number, { edge: number; len: number; name: string }>();
+  live.edges.forEach((e, i) => {
+    if (e.kind !== "road") return;
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const cur = roadChoices.get(e.road);
+    const name = `${shortRoadName(live.info[i]?.name) ?? "Road"} ${fmtWidth(e.width)}`;
+    if (!cur || len > cur.len) roadChoices.set(e.road, { edge: i, len, name });
+  });
+  const entryEdge = live.entry_edge;
+  const entryRoad = entryEdge !== null ? live.edges[entryEdge] : null;
+  const entryValue = entryRoad?.kind === "road" ? String(roadChoices.get(entryRoad.road)?.edge ?? entryEdge) : null;
+
+  return (
+    <div className="site-overlay">
+      {anchors.map(({ i, e, x, y }) => (
+        <Popover key={i} open={open === i && i < live.edges.length} onOpenChange={(o) => setOpen(o ? i : null)}>
+          <PopoverTrigger
+            render={
+              e.kind === "road" ? (
+                <Button variant="outline" size="xs" className="site-road-label" />
+              ) : (
+                <button type="button" className="site-edge-anchor" />
+              )
+            }
+            style={{ left: x, top: y }}
+            aria-label={e.kind === "road" ? `Road along edge ${i + 1}` : `Edge ${i + 1}, neighbour side`}
+            data-edge={i}
+          >
+            {e.kind === "road" && (
+              <>
+                {shortRoadName(live.info[i]?.name) ?? "Road"} · {fmtWidth(e.width)}
+              </>
+            )}
+          </PopoverTrigger>
+          <PopoverContent side="top" sideOffset={8} className="site-popover">
+            <EdgeDetails i={i} input={live} analysis={analysis} />
+          </PopoverContent>
+        </Popover>
+      ))}
+
+      <div className="site-bar" style={{ left: barLeft, top: barTop }}>
+        <Badge variant="secondary" className="mono">
+          {zone} · FAR {live.zone.far}
+        </Badge>
+        {live.needs_entry_choice && roadChoices.size >= 2 && (
+          <div className="site-entry" role="group" aria-label="Entry side">
+            <span className="site-note">Entry on</span>
+            <ToggleGroup
+              size="sm"
+              variant="outline"
+              value={entryValue ? [entryValue] : []}
+              onValueChange={(v: string[]) => {
+                if (v[0] !== undefined) setEntry(Number(v[0]));
+              }}
+            >
+              {[...roadChoices.values()].map((c) => (
+                <ToggleGroupItem key={c.edge} value={String(c.edge)}>
+                  {c.name}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {entry === null && <span className="site-note">Widest road by default</span>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

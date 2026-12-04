@@ -339,3 +339,30 @@
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* roads and zone of the drawn plot (components/site), placed from the map in px: a name and width label
+ beside each road edge, an unseen anchor on other edges (keyboard reachable), the zone chip and entry choice under the plot */
+.site-overlay { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.site-overlay > * { position: absolute; pointer-events: auto; }
+.site-road-label { transform: translate(-50%, -50%); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.site-edge-anchor { width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; transform: translate(-50%, -50%); }
+.site-edge-anchor:focus-visible { width: 12px; height: 12px; opacity: 1; border-radius: 999px; outline: 2px solid var(--ring); background: var(--background); }
+.site-bar {
+  transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: calc(100% - 24px);
+}
+.site-entry {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 4px 6px;
+  background: var(--card); color: var(--card-foreground); border-radius: var(--radius);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 8px 24px -12px rgb(0 0 0 / 0.25);
+}
+.site-note { font-size: 0.75rem; color: var(--muted-foreground); }
+.site-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.8125rem; }
+.site-rules { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
+.site-rules dt { color: var(--muted-foreground); }
+.site-rules dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+.site-value { display: inline-flex; align-items: center; gap: 6px; }
+.site-unit { color: var(--muted-foreground); font-size: 0.75rem; }
+.site-width { width: 4.5rem; height: 1.75rem; padding-inline: 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.site-popover { width: min(18rem, calc(100vw - 24px)); }
+.rules-value { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.map-status[data-tone="warn"] { color: var(--foreground); }
