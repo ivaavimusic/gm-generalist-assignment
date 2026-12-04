@@ -30,7 +30,7 @@ const DesignsContext = createContext<DesignsState | null>(null);
 
 /** By value: the drawing tool often writes the same outline twice (its own echo of a change). */
 const keyOf = (i: DesignInput) =>
-  `${i.plot.map((p) => p.join(",")).join(";")}|${JSON.stringify(i.edges)}|${JSON.stringify(i.zone)}|${i.building_type ?? "condo"}`;
+  `${i.plot.map((p) => p.join(",")).join(";")}|${JSON.stringify(i.edges)}|${JSON.stringify(i.zone)}|${i.building_type ?? "condo"}|${i.entry_edge ?? ""}`;
 
 /**
  * Runs the three designs for the current plot: live during a drag (one run at a time, newest shape
