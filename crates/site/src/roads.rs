@@ -174,7 +174,9 @@ pub(crate) fn detect(
             if coverage < opts.min_coverage {
                 continue;
             }
-            // feature with the longest overlap gives name and width
+            // which record gives name and width: among records running along at least half as
+            // much of the edge as the best one (duplicates of the same stretch exist), prefer an
+            // official width, then the longer overlap, then the narrower road (conservative)
             let mut per_feature: Vec<(usize, f64)> = vec![];
             for h in &gh {
                 match per_feature.iter_mut().find(|(k, _)| *k == h.feature) {
@@ -182,7 +184,17 @@ pub(crate) fn detect(
                     None => per_feature.push((h.feature, h.hi - h.lo)),
                 }
             }
-            let main = per_feature.iter().max_by(|x, y| x.1.total_cmp(&y.1)).unwrap().0;
+            let top = per_feature.iter().map(|x| x.1).fold(0.0, f64::max);
+            let rank = |x: &(usize, f64)| {
+                let r = &roads[x.0];
+                (r.width_source.estimated(), -(x.1 * 10.0).round() as i64)
+            };
+            let main = per_feature
+                .iter()
+                .filter(|x| x.1 >= 0.5 * top)
+                .min_by(|x, y| rank(x).cmp(&rank(y)).then(roads[x.0].width.total_cmp(&roads[y.0].width)))
+                .unwrap()
+                .0;
             let f = &roads[main];
             let hw = f.width / 2.0;
             let wsum: f64 = gh.iter().map(|h| h.hi - h.lo).sum();
@@ -449,6 +461,18 @@ mod tests {
         // an edge straddling both records is fully covered
         let s = d.analyse(&plot(&RECT)).unwrap();
         assert!((s.edges[0].road.as_ref().unwrap().coverage - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn duplicate_records_prefer_official_then_narrower_width() {
+        let line: &[Pt] = &[[-50.0, -7.0], [80.0, -7.0]];
+        let mut roads = vec![road(3, "ก", None, &[line]), road(1, "ก", Some(15.0), &[line]), road(2, "ก", Some(14.0), &[line])];
+        for r in &mut roads {
+            r.road = 1;
+        }
+        let s = data(roads).analyse(&plot(&RECT)).unwrap();
+        let m = s.edges[0].road.as_ref().unwrap();
+        assert_eq!((m.road, m.feature, m.width, m.estimated), (1, 2, 14.0, false));
     }
 
     #[test]
