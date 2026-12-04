@@ -4,17 +4,20 @@
 //! stays under its cap, nothing is taller than the allowed space.
 use engine_wasm::{designs_json, live_json, site_init};
 use serde_json::Value;
-use std::sync::Once;
 
+/// The wasm bridge keeps the site data per thread (one worker in the browser), so each test
+/// thread loads its own copy.
 fn load() {
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| {
+    if engine_wasm::site_loaded() {
+        return;
+    }
+    {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/public/data/thonglor/");
         let roads = std::fs::read_to_string(format!("{dir}roads.geojson")).unwrap();
         let zones = std::fs::read_to_string(format!("{dir}zones.geojson")).unwrap();
         let r: Value = serde_json::from_str(&site_init(&roads, &zones)).unwrap();
         assert_eq!(r["ok"], true, "{r}");
-    });
+    }
 }
 
 /// On Thong Lo (24 m road along the west edge) and on Ekkamai.
