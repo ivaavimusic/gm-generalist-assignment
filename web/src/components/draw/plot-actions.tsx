@@ -1,66 +1,73 @@
 "use client";
 
 import { RotateCcwIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { LonLat } from "@/lib/engine";
-import { centreOf, rotateRing } from "./rotate";
+import { boxOf, fromUV, metres, rotateRing, shownAngle } from "./geometry";
+import { useMapTick } from "./use-map-tick";
 import type { usePlotDrawing } from "./use-plot-drawing";
+import { resizedRing, type useTransformGestures } from "./use-transform-gestures";
 
 const STEP = 15;
+const MAX_SIDE = 2000;
 
-/** Small bar that floats above the selected plot: rotate (drag the handle, or 15 degree steps) and delete. */
-export function PlotActions({ d }: { d: ReturnType<typeof usePlotDrawing> }) {
-  const { map, ring, selected } = d;
-  const [, setTick] = useState(0);
-  const drag = useRef<{ base: LonLat[]; pivot: LonLat; a0: number } | null>(null);
-  const [angle, setAngle] = useState<number | null>(null);
+/** A small number box that applies on Enter or when left. It shows the live value again whenever that changes. */
+function Field({ id, label, value, unit, onCommit }: { id: string; label: string; value: string; unit: string; onCommit: (v: number) => void }) {
+  return (
+    <div className="plot-field">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        key={value}
+        id={id}
+        inputMode="decimal"
+        defaultValue={value}
+        aria-label={`${label} in ${unit}`}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            e.currentTarget.value = value;
+            e.currentTarget.blur();
+          }
+        }}
+        onBlur={(e) => {
+          const v = Number(e.currentTarget.value.replace(",", "."));
+          if (e.currentTarget.value.trim() !== "" && Number.isFinite(v) && e.currentTarget.value !== value) onCommit(v);
+          else e.currentTarget.value = value;
+        }}
+      />
+    </div>
+  );
+}
 
-  // follow the map as it pans and zooms
-  useEffect(() => {
-    if (!map) return;
-    const on = () => setTick((t) => t + 1);
-    map.on("move", on);
-    return () => {
-      map.off("move", on);
-    };
-  }, [map]);
+/** Small bar that floats above the selected plot: rotate, exact width, depth and angle, and delete (the picked corner, or the plot). */
+export function PlotActions({ d, g }: { d: ReturnType<typeof usePlotDrawing>; g: ReturnType<typeof useTransformGestures> }) {
+  const { map, ring, selected, angle, corner } = d;
+  useMapTick(map);
 
   if (!map || !ring || !selected || d.mode !== "edit") return null;
 
-  // anchor above the highest corner on screen
-  const pts = ring.map((p) => map.project(p));
-  const top = pts.reduce((a, p) => (p.y < a.y ? p : a));
-  const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
-  const pivotPx = { x: cx, y: pts.reduce((a, p) => a + p.y, 0) / pts.length };
+  // sit above the highest point of the frame, kept on screen
+  const box = boxOf(ring, angle);
+  const tips = [-1, 1].flatMap((i) => [-1, 1].map((j) => map.project(fromUV(box, [(i * box.w) / 2, (j * box.h) / 2]))));
+  const centre = map.project(box.centre);
+  const size = map.getContainer().getBoundingClientRect();
+  const half = Math.min(190, size.width / 2);
+  const left = Math.min(Math.max(centre.x, half), size.width - half);
+  const top = Math.max(Math.min(...tips.map((p) => p.y)), 104);
 
-  const pointerAngle = (e: PointerEvent) => {
-    const rect = map.getCanvas().getBoundingClientRect();
-    return (Math.atan2(e.clientY - rect.top - pivotPx.y, e.clientX - rect.left - pivotPx.x) * 180) / Math.PI;
+  const deg = shownAngle(angle);
+  const turn = (by: number) => d.setOutline(rotateRing(ring, by, box.centre), angle - (by * Math.PI) / 180);
+  const resize = (w: number, h: number) => {
+    const ok = (v: number) => v >= 1 && v <= MAX_SIDE;
+    if (ok(w) && ok(h)) d.setOutline(resizedRing(ring as LonLat[], angle, w, h));
   };
-  const onDown = (e: PointerEvent<HTMLButtonElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { base: ring, pivot: centreOf(ring), a0: pointerAngle(e) };
-    setAngle(0);
-  };
-  const onMove = (e: PointerEvent<HTMLButtonElement>) => {
-    const g = drag.current;
-    if (!g) return;
-    let a = pointerAngle(e) - g.a0;
-    a = ((a + 540) % 360) - 180;
-    // hold shift for 15 degree steps
-    if (e.shiftKey) a = Math.round(a / STEP) * STEP;
-    setAngle(a);
-    d.setOutline(rotateRing(g.base, a, g.pivot));
-  };
-  const onUp = () => {
-    drag.current = null;
-    setAngle(null);
-  };
+  const canDeleteCorner = corner !== null && ring.length > 3;
 
   return (
-    <div className="plot-actions" style={{ left: cx, top: top.y }} role="toolbar" aria-label="Plot actions">
-      <Button variant="ghost" size="icon-sm" aria-label={`Rotate ${STEP} degrees left`} onClick={() => d.setOutline(rotateRing(ring, -STEP))}>
+    <div className="plot-actions" style={{ left, top }} role="toolbar" aria-label="Plot actions">
+      <Button variant="ghost" size="icon-sm" aria-label={`Rotate ${STEP} degrees left`} title={`Rotate ${STEP}° left`} onClick={() => turn(-STEP)}>
         <RotateCcwIcon />
       </Button>
       <Button
@@ -68,20 +75,31 @@ export function PlotActions({ d }: { d: ReturnType<typeof usePlotDrawing> }) {
         size="sm"
         className="plot-rotate-handle"
         aria-label="Drag to rotate"
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
+        onPointerDown={(e) => g.startRotate(e, ring, box)}
       >
-        {angle === null ? "Rotate" : `${Math.round(angle)}°`}
+        {g.live?.kind === "rotate" ? `${Math.round(deg)}°` : "Rotate"}
       </Button>
-      <Button variant="ghost" size="icon-sm" aria-label={`Rotate ${STEP} degrees right`} onClick={() => d.setOutline(rotateRing(ring, STEP))}>
+      <Button variant="ghost" size="icon-sm" aria-label={`Rotate ${STEP} degrees right`} title={`Rotate ${STEP}° right`} onClick={() => turn(STEP)}>
         <RotateCwIcon />
       </Button>
       <div className="plot-actions-sep" />
-      <Button variant="ghost" size="icon-sm" aria-label="Delete plot" onClick={d.clear}>
-        <Trash2Icon />
-      </Button>
+      <div className="plot-fields">
+        <Field id="plot-w" label="W" unit="metres" value={metres(box.w)} onCommit={(v) => resize(v, box.h)} />
+        <Field id="plot-d" label="D" unit="metres" value={metres(box.h)} onCommit={(v) => resize(box.w, v)} />
+        <Field id="plot-a" label="Angle" unit="degrees" value={String(Math.round(deg * 10) / 10)} onCommit={(v) => turn(v - deg)} />
+        <div className="plot-actions-sep" />
+      </div>
+      {corner !== null ? (
+        <Button variant="ghost" size="sm" disabled={!canDeleteCorner} title={canDeleteCorner ? undefined : "A plot needs at least three corners"} onClick={() => d.deleteCorner(corner)}>
+          <Trash2Icon />
+          Delete corner
+        </Button>
+      ) : (
+        <Button variant="ghost" size="sm" onClick={d.clear}>
+          <Trash2Icon />
+          Delete plot
+        </Button>
+      )}
     </div>
   );
 }

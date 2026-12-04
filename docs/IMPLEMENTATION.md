@@ -57,7 +57,7 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 
 ## 5. Plot drawing (`web/src/components/draw`)
 
-- Terra Draw 1.40.0 with its MapLibre adapter 1.5.0 (pinned). Pen tool (click corners, click the first corner to finish), presets (rectangle 40 x 30 m, L shape 44 x 44 m with a 22 m notch, trapezoid 44 and 28 m by 32 m) placed at the map centre with a zoom to the plot, then corner editing: drag corners, drag midpoints to add corners, right click a corner to remove it.
+- Terra Draw 1.40.0 with its MapLibre adapter 1.5.0 (pinned). Pen tool (click corners, click the first corner to finish), presets (rectangle 40 x 30 m, L shape 44 x 44 m with a 22 m notch, trapezoid 44 and 28 m by 32 m) placed at the map centre with a zoom to the plot, then the shape controls below.
 - One plot at a time: finishing a new outline replaces the old one.
 - Blocked while drawing or editing, with a live message: outlines that cross themselves and more than 24 corners. Everything else the engine checks (minimum 100 m², very short edges) is reported in plain words from the engine result (`messages.ts`).
 - State: `PlotProvider` holds the corners (lon, lat), what lies beyond each edge, and the zone. `AnalysisProvider` runs the engine once per change with the newest-input-wins analyser and shares the result with every panel (`useLiveAnalysisContext`).
@@ -67,12 +67,34 @@ Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbou
 - Not yet: edges are all treated as neighbours until road detection (`crates/site`) is wired in; the zone defaults to ย.9 until the zone lookup is wired in.
 ### Workspace UI (4 Dec evening, founder feedback)
 
-- Left tool rail (top left, like Canva): icons only, labels slide out on hover with a fine pointer or on keyboard focus. Edit corners, Draw, Rectangle, L shape, Trapezoid, Clear, light and dark switch.
-- Selected plot gets a small action bar above it: rotate 15 degrees either way, a drag handle that rotates freely (Shift snaps to 15), and delete. Rotation is done in local metres about the corner centre (`rotate.ts`) and pushed back with `updateFeatureGeometry`.
-- The whole plot drags to move; corners drag to reshape; midpoints add corners. A 6 px threshold stops a click from nudging the plot.
+- Left tool rail (top left, like Canva): icons only, labels slide out on hover with a fine pointer or on keyboard focus. Select and edit, Draw, Rectangle, L shape, Trapezoid, Clear, light and dark switch.
+- Selected plot gets a small action bar above it and handles on it: see "Shape controls" below.
 - Status is one quiet line at the bottom centre (drawing hint, problem, or plot area). The rules panel sits on the right.
 - Map view: isometric by default (pitch 55, bearing -17 so the main sois run up the screen, 12 degree lens so walls stay near parallel). A 3D or top view button sits under the map buttons; the compass resets north only and keeps the tilt. Ctrl or Cmd + drag tilts and rotates, Safari two-finger rotate turns the view, Option + two-finger scroll rotates and tilts in any browser. Bearing is unbounded so the view turns a full 360.
 - The map edge fades into `--map-edge` (grey in light mode, near black in dark).
+
+### Shape controls (4 Dec night, founder feedback: "like Canva or Figma")
+
+Files: `geometry.ts` (local metres, frame box, rotate, scale), `use-transform-gestures.ts` (pointer gestures), `transform-overlay.tsx` (the handles), `plot-actions.tsx` (the bar), styles under "handles on the selected plot" in `globals.css`. `rotate.ts` is folded into `geometry.ts`.
+
+- Terra Draw now only draws (pen), renders and selects the plot. Everything else is an HTML overlay placed with `map.project`, written through `setOutline` (same validation as drawing), so the outline still has one home and the engine, rules panel and 3D envelope get every change live.
+- **Frame.** A thin frame in the plot's own orientation, 16 px off the plot (22 px on touch). Orientation is the smallest-area rectangle when the plot appears, then it only changes by rotating. A badge under it shows the size, for example "40.0 × 30.0 m".
+- **Size.** Square handles on the frame. Corners scale evenly (Shift frees the proportions), sides stretch one way (Shift keeps proportions), Alt scales about the centre. All in local metres with the engine's frame formula.
+- **Rotate.** Just outside each frame corner the cursor becomes a rotate arrow; dragging turns the plot about the frame centre, measured on the ground. Shift snaps to 15 degrees. The badge shows the angle while turning. The bar keeps the 15 degree buttons.
+- **Corners.** Round dot on every corner with a 28 px hit area (40 px on touch), highlight on hover. Dragging moves only that corner and it rests where released; the two edges beside it show their lengths while dragging. Smaller dot mid edge pulls out a new corner. Click or tap a corner to pick it, then "Delete corner" in the bar, or Delete, or right click.
+- **Move.** Drag inside the plot. 6 px before it starts, so a click never nudges; once moving, the plot stays under the pointer.
+- **Exact numbers.** Width, depth and angle boxes in the bar (640 px and wider), applied on Enter or on leaving the box.
+- **Tested in the browser** with scripted pointer events on the real handles, at three views (tilt 55 turn -17, flat turn 40, tilt 60 turn 130), mouse and touch pointer types:
+  - Rectangle 40 x 30 scaled 2x from a frame corner: 80.0 x 60.0 m, status 4,800 m² (4x), opposite corner did not move at all.
+  - Side handle +10 m: 90.0 x 60.0. Shift on a corner, +10 m one way: 90.0 x 70.0.
+  - Rotate a quarter turn: edge lengths 90 and 70 before and after (within 2 mm), area unchanged. Shift rotate lands on a multiple of 15.
+  - Corner dragged by (37, -23) px, grabbed off centre: rests within 0.02 px of the release point, the other corners unchanged to the last digit, no change 400 ms later.
+  - Click on a corner or on the plot without moving: outline identical. Drag inside by (80, -50) px: the grabbed point moved (80.0, -50.0) px, edges still 40 and 30.
+  - Mid edge drag: 5 corners, new corner within 0.01 px of release. Delete corner from the bar: back to the exact starting outline. Right click stops at 3 corners.
+  - Corner dragged across the far edge: stays at the last allowed place, status says the outline cannot cross itself, clears on release.
+  - Fields: 55.5 and 20 give 55.5 x 20.0 m and 1,110 m²; angle 30 turns it; letters are ignored.
+  - 390 px wide with touch events: corner within 0.01 px, scale and the bar's drag-to-rotate work, the bar fits.
+- Not yet: handles are not reachable by keyboard alone (the number boxes and rotate buttons are); no undo.
 
 ## 6. Site data (`crates/site`, Rust)
 

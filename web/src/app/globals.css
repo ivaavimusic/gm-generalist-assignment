@@ -243,16 +243,87 @@
 .rules-note { font-size: 0.75rem; color: var(--muted-foreground); }
 .rules-source { font-size: 0.6875rem; color: var(--muted-foreground); opacity: 0.8; text-align: right; align-self: end; white-space: nowrap; }
 
-/* action bar above the selected plot (rotate, delete), positioned from the map in px */
+/* action bar above the selected plot (rotate, exact size, delete), positioned from the map in px */
 .plot-actions {
-  position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 14px));
-  display: flex; align-items: center; gap: 2px; padding: 4px;
+  position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 48px));
+  display: flex; align-items: center; gap: 2px; padding: 4px; white-space: nowrap;
   background: var(--card); color: var(--card-foreground); border-radius: var(--radius);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 8px 24px -12px rgb(0 0 0 / 0.25);
 }
-.plot-actions .plot-rotate-handle { cursor: grab; touch-action: none; min-width: 64px; font-variant-numeric: tabular-nums; }
+.plot-actions .plot-rotate-handle { cursor: grab; touch-action: none; user-select: none; min-width: 64px; font-variant-numeric: tabular-nums; }
 .plot-actions .plot-rotate-handle:active { cursor: grabbing; }
 .plot-actions-sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--border); }
+/* exact width, depth and angle: room for them from tablet width up; the drag-to-rotate button is for touch and phones */
+.plot-fields { display: flex; align-items: center; gap: 8px; padding-left: 6px; }
+.plot-field { display: flex; align-items: center; gap: 4px; }
+.plot-field label { color: var(--muted-foreground); font-size: 0.75rem; }
+.plot-field input { width: 3.75rem; height: 1.75rem; padding-inline: 6px; text-align: right; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 639px) { .plot-fields { display: none; } }
+@media (min-width: 640px) and (pointer: fine) { .plot-actions .plot-rotate-handle { display: none; } }
+
+/* handles on the selected plot, placed from the map in px: frame with scale handles, rotate zones outside its corners,
+ a dot on each plot corner, a smaller dot mid edge. The hit area (--hit) is larger than the mark, larger again for fingers. */
+.plot-transform {
+  position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none;
+  --handle-ink: var(--foreground); --handle-paper: var(--background);
+  --rotate-ne: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(0 12 12)'%3E%3Cpath d='M5 8A12 12 0 0 1 16 19M8.5 4.5 5 8l3.5 3.5M12.5 15.5 16 19l3.5-3.5' stroke='white' stroke-width='4.5'/%3E%3Cpath d='M5 8A12 12 0 0 1 16 19M8.5 4.5 5 8l3.5 3.5M12.5 15.5 16 19l3.5-3.5' stroke='black' stroke-width='1.75'/%3E%3C/g%3E%3C/svg%3E") 12 12, grab; --rotate-se: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(90 12 12)'%3E%3Cpath d='M5 8A12 12 0 0 1 16 19M8.5 4.5 5 8l3.5 3.5M12.5 15.5 16 19l3.5-3.5' stroke='white' stroke-width='4.5'/%3E%3Cpath d='M5 8A12 12 0 0 1 16 19M8.5 4.5 5 8l3.5 3.5M12.5 15.5 16 19l3.5-3.5' stroke='black' stroke-width='1.75'/%3E%3C/g%3E%3C/svg%3E") 12 12, grab; --rotate-sw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(180 12 12)'%3E%3Cpath d='M5 8A12 12 0 0 1 16 19M8.5 4.5 5 8l3.5 3.5M12.5 15.5 16 19l3.5-3.5' stroke='white' stroke-width='4.5'/%3E%3Cpath d='M5 8A12 12 0 0 1 16 19M8.5 4.5 5 8l3.5 3.5M12.5 15.5 16 19l3.5-3.5' stroke='black' stroke-width='1.75'/%3E%3C/g%3E%3C/svg%3E") 12 12, grab; --rotate-nw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(270 12 12)'%3E%3Cpath d='M5 8A12 12 0 0 1 16 19M8.5 4.5 5 8l3.5 3.5M12.5 15.5 16 19l3.5-3.5' stroke='white' stroke-width='4.5'/%3E%3Cpath d='M5 8A12 12 0 0 1 16 19M8.5 4.5 5 8l3.5 3.5M12.5 15.5 16 19l3.5-3.5' stroke='black' stroke-width='1.75'/%3E%3C/g%3E%3C/svg%3E") 12 12, grab;
+}
+.plot-transform > * { position: absolute; }
+.plot-frame { inset: 0; width: 100%; height: 100%; }
+.plot-frame polygon { fill: none; stroke: var(--handle-ink); stroke-width: 1; stroke-opacity: 0.45; }
+.plot-corner, .plot-midpoint, .plot-scale-handle, .plot-rotate-zone {
+  width: var(--hit); height: var(--hit); transform: translate(-50%, -50%);
+  display: grid; place-items: center; border-radius: 999px;
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.plot-corner::before, .plot-midpoint::before, .plot-scale-handle::before {
+  content: ""; display: block; transition: transform 120ms var(--ease), box-shadow 120ms, opacity 120ms, background-color 120ms;
+}
+.plot-rotate-zone { --hit: 30px; cursor: var(--rotate-ne); }
+.plot-rotate-zone[data-q="1"] { cursor: var(--rotate-se); }
+.plot-rotate-zone[data-q="2"] { cursor: var(--rotate-sw); }
+.plot-rotate-zone[data-q="3"] { cursor: var(--rotate-nw); }
+.plot-scale-handle { --hit: 20px; cursor: nwse-resize; }
+.plot-scale-handle[data-dir="ew"] { cursor: ew-resize; }
+.plot-scale-handle[data-dir="ns"] { cursor: ns-resize; }
+.plot-scale-handle[data-dir="nesw"] { cursor: nesw-resize; }
+.plot-scale-handle::before {
+  width: 8px; height: 8px; border-radius: 2px;
+  background: var(--handle-paper); box-shadow: 0 0 0 1.5px var(--handle-ink);
+}
+.plot-scale-handle:hover::before { background: var(--handle-ink); }
+.plot-midpoint { --hit: 22px; cursor: copy; }
+.plot-midpoint::before {
+  width: 7px; height: 7px; border-radius: 999px; opacity: 0.4;
+  background: var(--handle-ink); box-shadow: 0 0 0 1.5px var(--handle-paper);
+}
+.plot-midpoint:hover::before { opacity: 1; transform: scale(1.4); }
+.plot-corner { --hit: 28px; cursor: grab; }
+.plot-corner::before {
+  width: 11px; height: 11px; border-radius: 999px;
+  background: var(--handle-paper); box-shadow: 0 0 0 2px var(--handle-ink);
+}
+.plot-corner:hover::before, .plot-corner[data-dragged]::before {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 2px var(--handle-ink), 0 0 0 7px color-mix(in oklab, var(--handle-ink) 22%, transparent);
+}
+.plot-corner[data-selected]::before {
+  background: var(--handle-ink);
+  box-shadow: 0 0 0 2px var(--handle-paper), 0 0 0 4px var(--handle-ink);
+}
+@media (pointer: coarse) {
+  .plot-corner { --hit: 40px; }
+  .plot-midpoint, .plot-scale-handle { --hit: 30px; }
+  .plot-rotate-zone { --hit: 44px; }
+}
+/* while a handle is held: one cursor everywhere, and only the marks that matter stay */
+.plot-transform[data-live]:not([data-live="move"]) { pointer-events: auto; cursor: grabbing; }
+.plot-transform[data-live] > * { pointer-events: none; }
+.plot-transform[data-live="rotate"]:not([data-live="move"]) { cursor: var(--rotate-ne); }
+.plot-transform[data-live] .plot-midpoint,
+.plot-transform[data-live="corner"] :is(.plot-frame, .plot-scale-handle),
+.plot-transform[data-live="rotate"] .plot-scale-handle { opacity: 0; }
+.plot-label { transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* floating panels on the right, beside the map buttons (rules, designs). Phones: along the bottom. */
 .map-overlay {
