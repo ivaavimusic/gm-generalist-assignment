@@ -32,7 +32,7 @@ export function RulesPanel() {
         <CardDescription>
           {open
             ? "What this plot allows"
-            : `${zoneCodeEn(input?.zone.code ?? result.zone.code)} · ${CLASS_LABEL[current]} · up to ${env.max_height.toLocaleString(undefined, { maximumFractionDigits: 1 })} m`}
+            : `${zoneCodeEn((site?.ok && site.site.zone && input?.zone_detected ? site.site.zone.subzone : null) ?? input?.zone.code ?? result.zone.code)} · ${CLASS_LABEL[current]} · up to ${env.max_height.toLocaleString(undefined, { maximumFractionDigits: 1 })} m`}
         </CardDescription>
         <CardAction>
           <PanelToggle open={open} label="rules" />
