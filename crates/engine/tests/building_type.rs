@@ -439,3 +439,46 @@ fn office_in_unmodelled_zone_does_not_fit() {
     );
     assert!(out.iter().all(|r| matches!(r, DesignResult::Fit(_))));
 }
+
+// ---------------- final audit 2026-12-05 regressions ----------------
+
+/// Audit H2: an analysis made with rules switched off never yields designs.
+#[test]
+fn audit_rules_off_analysis_gives_no_designs() {
+    let input = SiteInput { plot: rect(40.0, 30.0), edges: main_road(), zone: y9() };
+    let a = analyse_with(&input, None, &RuleSet::without(&[EnvelopeRule::RoadPlane])).unwrap();
+    for r in designs(&a, &DesignOptions::default()) {
+        match r {
+            DesignResult::Unfit { reason, .. } => assert_eq!(reason.code, "rules_off"),
+            DesignResult::Fit(d) => panic!("{:?} fit with a rule off, {} m", d.strategy, d.height),
+        }
+    }
+    // and with every rule on, the same input designs normally
+    let a = analyse_with(&input, None, &RuleSet::default()).unwrap();
+    assert!(designs(&a, &DesignOptions::default()).iter().any(|r| matches!(r, DesignResult::Fit(_))));
+}
+
+/// Audit M5: a large office on a qualifying road shows the road condition, not a floor area
+/// limit it is over.
+#[test]
+fn audit_open_office_check_shows_the_road_not_a_false_limit() {
+    let (_, out) = run(rect(50.0, 60.0), main_road(), y9(), BuildingType::Office, DesignOptions::default());
+    let d = fit(&out[0]);
+    assert!(d.gfa > 10_000.0);
+    let z = check(d, "Z-USE").unwrap();
+    assert!(z.pass && z.unit == "m" && z.value >= z.limit && (z.limit - 16.0).abs() < 1e-9, "{z:?}");
+}
+
+/// Audit M6: every fit office has office floor area, never just a lobby.
+#[test]
+fn audit_fit_office_has_office_floors() {
+    let soi = vec![Edge::road(1, 6.0), Edge::Neighbour, Edge::Neighbour, Edge::Neighbour];
+    for (w, h) in [(20.0, 20.0), (30.0, 30.0), (40.0, 40.0), (60.0, 50.0), (80.0, 80.0)] {
+        let (_, out) = run(rect(w, h), soi.clone(), y7(), BuildingType::Office, DesignOptions::default());
+        for r in &out {
+            if let DesignResult::Fit(d) = r {
+                assert!(d.floors.iter().any(|f| f.use_ == FloorUse::Office), "{w}x{h} {:?} has no office floor", d.strategy);
+            }
+        }
+    }
+}

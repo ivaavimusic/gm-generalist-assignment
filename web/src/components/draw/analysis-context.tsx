@@ -25,7 +25,7 @@ const AnalysisContext = createContext<LiveAnalysis | null>(null);
  */
 // plots must stay inside the area our BMA extract covers (the camera may wander a little past it)
 const [W, S, E, N] = DEMO_BBOX;
-const DEMO_AREA: LonLat[] = [[W, S], [E, S], [E, N], [W, N]];
+export const DEMO_AREA: LonLat[] = [[W, S], [E, S], [E, N], [W, N]];
 
 export function AnalysisProvider({ children }: { children: ReactNode }) {
   const { ring, overrides, zoneOverride, entry, buildingType } = usePlot();

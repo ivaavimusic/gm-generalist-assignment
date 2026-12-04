@@ -290,12 +290,18 @@ pub fn checklist(a: &Analysis, f: &Facts, slice: &dyn Fn(&Envelope, f64) -> Mult
                 Some(g) if lim.open => format!("Office up to {} m² in this zone", thousands(g)),
                 _ => format!("Office over {} m² needs a {} m road or a station within 500 m", thousands(free), lim.road),
             };
-            let limit = if lim.open { lim.gated_up_to.unwrap_or(free) } else { free };
-            let mut c = check("Z-USE", label, f.gfa, limit, Bound::AtMost, "m²", lim.source);
-            if lim.open && lim.gated_up_to.is_none() {
+            if lim.open && lim.gated_up_to.is_none() && f.gfa > free {
+                // above the free size with no cap once the condition is met: the check is the
+                // condition itself, the road width (a station within 500 m also meets it)
+                let width = best_frontage(&a.plot.ring, &a.edges, lim.road).filter(|r| r.1 >= lim.road).map_or(0.0, |r| r.2);
+                let label = format!("Office over {} m² needs a {} m road or a station within 500 m", thousands(free), lim.road);
+                let mut c = check("Z-USE", label, width, lim.road, Bound::AtLeast, "m", lim.source);
                 c.pass = true;
+                out.push(c);
+            } else {
+                let limit = if lim.open { lim.gated_up_to.unwrap_or(free) } else { free };
+                out.push(check("Z-USE", label, f.gfa, limit, Bound::AtMost, "m²", lim.source));
             }
-            out.push(c);
         }
     }
 

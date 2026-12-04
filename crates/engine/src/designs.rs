@@ -724,6 +724,11 @@ pub fn designs(a: &Analysis, opts: &DesignOptions) -> Vec<DesignResult> {
     let inward = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
     let (ftf, upper) = typical_floor(a.building_type);
     let use_limit = checks::use_limit(a, opts.near_station);
+    if !a.all_rules {
+        // rules switched off are for looking only: a design must follow every rule
+        let reason = unfit("rules_off", "Designs need every rule switched on");
+        return MassingStrategy::ALL.iter().map(|&s| DesignResult::Unfit { strategy: s, reason: reason.clone() }).collect();
+    }
     if !use_limit.modelled {
         // the zone's rule for this type was not read: say so rather than pass
         let reason = unfit("use_not_modelled", "Office rules for this zone are not in the tool yet");
@@ -741,6 +746,18 @@ pub fn designs(a: &Analysis, opts: &DesignOptions) -> Vec<DesignResult> {
                     MassingStrategy::SlenderTower => slender_tower(&ctx, env),
                     MassingStrategy::PodiumTower => podium_tower(&ctx, env),
                 };
+                // a one-storey building is all its main use, its entrance inside; past that, a building
+                // with no floor of its use (only a lobby or parking) is not a condo or an office
+                let made = made.and_then(|mut c| {
+                    if c.floors.len() == 1 && c.floors[0].use_ == FloorUse::Lobby {
+                        c.floors[0].use_ = ctx.upper;
+                    }
+                    if c.floors.iter().any(|f| f.use_ == ctx.upper) {
+                        Ok(c)
+                    } else {
+                        Err(unfit("no_use_floor", "Only a lobby fits under the zone's limit for this use"))
+                    }
+                });
                 match made {
                     Ok(c) => {
                         let d = finish(&ctx, s, c);

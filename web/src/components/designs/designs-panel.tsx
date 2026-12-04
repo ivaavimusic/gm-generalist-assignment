@@ -104,9 +104,12 @@ function Checklist({ d }: { d: Design }) {
 /** The three generated designs as a carousel; the picked one shows its numbers and checklist. */
 export function DesignsPanel() {
   const { ring, buildingType, setBuildingType } = usePlot();
-  const { input } = useLiveAnalysisContext();
+  const { input: liveInput } = useLiveAnalysisContext();
+  const { result, busy, failed, selected, select, design, forInput } = useDesigns();
+  // numbers, plot and type of the input the shown designs were made from (a newer one may be running)
+  const input = useMemo(() => (forInput ? { plot: forInput.plot, zone: forInput.zone } : liveInput), [forInput, liveInput]);
   const far = input?.zone.far ?? 0;
-  const { result, busy, failed, selected, select, design } = useDesigns();
+  const shownType = forInput?.building_type ?? buildingType;
   const [api, setApi] = useState<CarouselApi>();
   const [open, setOpen] = usePanelOpen("designs");
 
@@ -155,7 +158,7 @@ export function DesignsPanel() {
           {open
             ? "Three ways to build on this plot"
             : design?.status === "fit"
-              ? `${TYPE_NAME[buildingType]} · ${STRATEGY_LETTER[design.strategy]} ${STRATEGY_NAME[design.strategy]} · ${m(design.height)}`
+              ? `${TYPE_NAME[shownType]} · ${STRATEGY_LETTER[design.strategy]} ${STRATEGY_NAME[design.strategy]} · ${m(design.height)}`
               : `${TYPE_NAME[buildingType]} · ${list.length} designs, open to pick one`}
         </CardDescription>
         <CardAction className="flex items-center gap-1">

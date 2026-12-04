@@ -24,7 +24,7 @@ export function PlotStatus({ d }: { d: ReturnType<typeof usePlotDrawing> }) {
           : null;
   // say when existing buildings on the plot are taken down for the new one
   const msg =
-    base && d.hasPlot && !d.blocked && d.mode !== "draw" && base.tone === "ok" && replaced > 0
+    base && d.hasPlot && !d.blocked && d.mode !== "draw" && base.tone !== "error" && replaced > 0
       ? { ...base, text: `${base.text} · Replaces ${replaced} existing building${replaced === 1 ? "" : "s"}` }
       : base;
   if (!msg) return null;

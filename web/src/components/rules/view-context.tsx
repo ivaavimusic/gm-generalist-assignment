@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { DEFAULT_ZONE, usePlot } from "@/components/draw";
-import { createLiveSite, type Analysis, type EnvelopeRule, type HeightClass } from "@/lib/engine";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DEFAULT_ZONE, DEMO_AREA, usePlot } from "@/components/draw";
+import { createLiveSite, type Analysis, type EnvelopeRule, type HeightClass, type LiveInput } from "@/lib/engine";
 
 /**
  * What the user is looking at: which building size class (shared by the rules panel and the 3D
@@ -27,7 +27,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const [heightClass, setHeightClass] = useState<HeightClass | null>(null);
   const [off, setOff] = useState<EnvelopeRule[]>([]);
   const [explore, setExplore] = useState<Analysis | null>(null);
-  const { ring, overrides, zoneOverride, entry } = usePlot();
+  const { ring, overrides, zoneOverride, entry, buildingType } = usePlot();
 
   // a deleted plot takes its switched-off rules with it
   const [lastRing, setLastRing] = useState(ring);
@@ -38,18 +38,34 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   // with every rule back on, drop the old result so it never flashes when a rule goes off again
   if (!off.length && explore) setExplore(null);
 
-  const run = useMemo(
-    () =>
-      createLiveSite(
-        ({ result }) => setExplore(result.ok && result.analysis.ok ? result.analysis : null),
-        () => setExplore(null),
-      ),
-    [],
-  );
+  // only the reply to the newest request is shown, so a slow older one (other switches, another
+  // plot) never appears for the current state
+  const latest = useRef<LiveInput | null>(null);
+  const runner = useRef<ReturnType<typeof createLiveSite> | null>(null);
   useEffect(() => {
-    if (!ring || !off.length) return;
-    run({ plot: ring, overrides, zone: zoneOverride, fallback_zone: DEFAULT_ZONE, entry, disabled_rules: off });
-  }, [ring, overrides, zoneOverride, entry, off, run]);
+    runner.current = createLiveSite(
+      ({ result }, input) => {
+        if (input !== latest.current) return;
+        setExplore(result.ok && result.analysis.ok ? result.analysis : null);
+      },
+      (_, input) => {
+        if (input === latest.current) setExplore(null);
+      },
+    );
+    return () => {
+      runner.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!ring || !off.length) {
+      latest.current = null;
+      return;
+    }
+    // the same limits and type as the main analysis, minus the switched-off rules
+    const input: LiveInput = { plot: ring, overrides, zone: zoneOverride, fallback_zone: DEFAULT_ZONE, entry, bounds: DEMO_AREA, building_type: buildingType, disabled_rules: off };
+    latest.current = input;
+    runner.current?.(input);
+  }, [ring, overrides, zoneOverride, entry, buildingType, off]);
 
   const value = useMemo<View>(
     () => ({

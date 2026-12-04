@@ -404,15 +404,18 @@ export function siteLookup(plot: LonLat[], repeat = 1): Promise<{ result: SiteRe
 }
 
 /** Latest-wins runner for `live`, like `createLiveAnalyser`. */
-export function createLiveSite(onResult: (r: { result: LiveResult; ms: number }) => void, onError?: (e: unknown) => void) {
+export function createLiveSite(
+  onResult: (r: { result: LiveResult; ms: number }, input: LiveInput) => void,
+  onError?: (e: unknown, input: LiveInput) => void,
+) {
   let busy = false;
   let queued: LiveInput | null = null;
   const run = async (input: LiveInput) => {
     busy = true;
     try {
-      onResult(await live(input));
+      onResult(await live(input), input);
     } catch (e) {
-      onError?.(e);
+      onError?.(e, input);
     } finally {
       busy = false;
       if (queued) {

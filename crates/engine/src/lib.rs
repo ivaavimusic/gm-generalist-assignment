@@ -107,6 +107,9 @@ pub struct Analysis {
     /// one per allowed height class, in order Low, Mid, High
     pub envelopes: Vec<Envelope>,
     pub warnings: Vec<Warning>,
+    /// every envelope rule was on; designs and checks refuse an analysis made with rules off
+    #[serde(skip)]
+    pub all_rules: bool,
 }
 
 impl Analysis {
@@ -453,5 +456,5 @@ pub fn analyse_full(input: &SiteInput, bounds: Option<&[Pt]>, rules: &RuleSet, b
         envelopes.push(Envelope::new(class, d, footprint, limits, caps));
     }
 
-    Ok(Analysis { plot, edges, zone: input.zone.clone(), building_type, highrise, envelopes, warnings })
+    Ok(Analysis { plot, edges, zone: input.zone.clone(), building_type, highrise, envelopes, warnings, all_rules: *rules == all_on })
 }
