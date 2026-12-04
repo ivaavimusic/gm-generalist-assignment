@@ -26,6 +26,7 @@ fn norm(v: Pt) -> Pt {
 /// the segment at `offset` metres from it on the `side` (+1 right, -1 left), starting `start`
 /// metres along, `along` long and `depth` deep. Corners in the order front-start, front-end,
 /// back-end, back-start.
+#[allow(clippy::too_many_arguments)]
 fn beside(f: &LocalFrame, p: Pt, q: Pt, side: f64, offset: f64, start: f64, along: f64, depth: f64) -> Vec<LonLat> {
     let u = norm([q[0] - p[0], q[1] - p[1]]);
     let n = [u[1] * side, -u[0] * side];
@@ -197,4 +198,48 @@ fn every_road_side_plot_is_fast() {
     let per = t.elapsed().as_secs_f64() * 1000.0 / n as f64;
     println!("analyse: {per:.4} ms per plot");
     assert!(per < 2.0, "{per} ms");
+}
+
+/// 25 x 25 m plots on a 50 m grid over the demo area: every plot gets a zone or a clear warning;
+/// a plot across zones with different rules uses the lowest FAR.
+#[test]
+fn zone_sweep_over_demo_area() {
+    let d = data();
+    let f = LocalFrame::new(100.572, 13.726);
+    let (w, h) = (f.to_local([100.596, 13.748])[0], f.to_local([100.596, 13.748])[1]);
+    let (mut n, mut none, mut cross, mut near, mut partly, mut conflict) = (0, 0, 0, 0, 0, 0);
+    let mut by_code = std::collections::BTreeMap::new();
+    let mut y = 0.0;
+    while y < h - 25.0 {
+        let mut x = 0.0;
+        while x < w - 25.0 {
+            let sq: Vec<LonLat> =
+                [[x, y], [x + 25.0, y], [x + 25.0, y + 25.0], [x, y + 25.0]].iter().map(|p| f.to_lonlat(*p)).collect();
+            let s = d.analyse(&sq).unwrap();
+            n += 1;
+            match &s.zone {
+                None => none += 1,
+                Some(z) => {
+                    *by_code.entry(z.code.clone()).or_insert(0) += 1;
+                    let min_far = s.zones.iter().filter(|z| z.share >= 0.001).map(|z| z.zone.far).fold(f64::MAX, f64::min);
+                    assert_eq!(z.far, min_far);
+                }
+            }
+            for wn in &s.warnings {
+                match wn {
+                    SiteWarning::CrossesZoneBoundary { .. } => cross += 1,
+                    SiteWarning::NearZoneBoundary { .. } => near += 1,
+                    SiteWarning::PartlyOutsideZoneData { .. } => partly += 1,
+                    SiteWarning::ZoneSourceConflict { .. } => conflict += 1,
+                    _ => {}
+                }
+            }
+            x += 50.0;
+        }
+        y += 50.0;
+    }
+    println!("zone sweep: {n} plots, by zone {by_code:?}, outside {none}, partly outside {partly}, crossing {cross}, near {near}, source conflict {conflict}");
+    assert!(none + by_code.values().sum::<i32>() == n);
+    assert!(by_code.len() >= 3);
+    assert!(cross > 0 && near > 0);
 }
