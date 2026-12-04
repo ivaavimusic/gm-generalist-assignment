@@ -29,7 +29,8 @@ export type DesignsState = {
 const DesignsContext = createContext<DesignsState | null>(null);
 
 /** By value: the drawing tool often writes the same outline twice (its own echo of a change). */
-const keyOf = (i: DesignInput) => `${i.plot.map((p) => p.join(",")).join(";")}|${JSON.stringify(i.edges)}|${JSON.stringify(i.zone)}`;
+const keyOf = (i: DesignInput) =>
+  `${i.plot.map((p) => p.join(",")).join(";")}|${JSON.stringify(i.edges)}|${JSON.stringify(i.zone)}|${i.building_type ?? "condo"}`;
 
 /**
  * Runs the three designs for the current plot: live during a drag (one run at a time, newest shape
@@ -119,7 +120,13 @@ export function DesignsProvider({ children }: { children: ReactNode }) {
   const input = useMemo<DesignInput | null>(
     () =>
       ring && resolved
-        ? { plot: resolved.plot, edges: resolved.edges, zone: resolved.zone, entry_edge: resolved.entry_edge ?? undefined }
+        ? {
+            plot: resolved.plot,
+            edges: resolved.edges,
+            zone: resolved.zone,
+            entry_edge: resolved.entry_edge ?? undefined,
+            building_type: resolved.building_type,
+          }
         : null,
     [ring, resolved],
   );

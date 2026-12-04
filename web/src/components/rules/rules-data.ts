@@ -1,4 +1,4 @@
-import type { Analysis, EnvelopeResult, HeightClass, ResolvedInput, SiteResult } from "@/lib/engine";
+import type { Analysis, EnvelopeResult, HeightClass, ResolvedInput, SiteResult, UseLimit } from "@/lib/engine";
 import { fmtWidth, governingRoad, roadEstimated, roadName, shortRoadName } from "@/components/site/site-data";
 import { zoneCodeEn } from "@/lib/road-names";
 
@@ -14,6 +14,29 @@ const range = (vs: number[]) => {
   const hi = Math.max(...vs);
   return Math.abs(hi - lo) < 0.005 ? m(lo, 2) : `${m(lo, 2)} to ${m(hi, 2)}`;
 };
+
+/** What the zone allows an office on this plot, as a rules row. */
+function officeRow(u: UseLimit): RuleRow {
+  const source = u.source.replace("Comprehensive Plan", "City plan");
+  if (!u.modelled) return { label: "Office use", value: "not in the tool", note: "Office rules for this zone are not modelled yet", source };
+  const free = u.free_up_to;
+  const gated = u.gated_up_to;
+  const road = `a ${m(u.road, 0)} road or a station`;
+  if (!u.open) {
+    return {
+      label: "Office use",
+      value: free === null ? "any size" : `up to ${m2(free)}`,
+      note: gated === null ? `Larger needs ${road}` : `Up to ${m2(gated)} with ${road}`,
+      source,
+    };
+  }
+  return {
+    label: "Office use",
+    value: gated === null ? "any size" : `up to ${m2(gated)}`,
+    note: gated === null ? `Over ${m2(free ?? 0)} needs a ${m(u.road, 0)} road, met` : "Larger is not allowed in this zone",
+    source,
+  };
+}
 
 /** The class to show when the user has not picked one: the largest the plot allows. */
 export function defaultClass(a: Analysis): HeightClass {
@@ -63,6 +86,7 @@ export function ruleRows(a: Analysis, e: EnvelopeResult, input?: ResolvedInput |
       estimated: !!gov && roadEstimated(input ?? null, gov.road),
     },
   ];
+  if (a.building_type === "office") rows.push(officeRow(a.use_limit));
   if (roadSetback) {
     rows.push({ label: "From the road", value: roadSetback, note: "Back from the road edge", estimated: roadEst, source: e.class === "high" ? "Reg 33 cl.4" : "Reg 55 cl.41" });
   }

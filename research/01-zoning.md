@@ -68,6 +68,7 @@ Cross-check: ย.8 FAR 6 / OSR 5 matches https://www.tooktee.com/article/?cid=13
 
 ### Notes on use restrictions inside the brown/red zones (clause texts)
 - ย.9: hotels >80 rooms banned unless on road >=12 m or within 500 m of mass-transit station; commercial >5,000 m2 (up to 10,000 m2 needs road >=12 m or station); offices >10,000 m2 need road >=16 m or station (16(8)-(10)). Residential/condos have no gate. High.
+- ย.7 (added 5 Dec, read in the Gazette text): offices over 1,000 m2 banned, except over 1,000 up to 10,000 m2 on a road >=16 m or within 500 m of a station (14(13)). So no office over 10,000 m2 in ย.7. For comparison ย.5 12(13): over 300 m2 banned except up to 1,000 m2 on >=12 m or station; ย.6 13(13) and ย.8 15(12): over 1,000 m2 banned except up to 2,000 m2 on >=16 m (ย.8 12 m) or station (sub-clause (ข) not read). High for ย.7.
 - ย.10: hotel >80 rooms and office >10,000 m2 need road >=12 m or station (17(8),(10)). พ.3: office >5,000 m2 up to 10,000 needs 16 m; >10,000 needs 30 m or station (20(11)).
 - "Within 500 m of a station" is measured from the platform boundary (clause 37: "ให้วัดระยะจากแนวเขตชานชาลาสถานีรถไฟฟ้าขนส่งมวลชน").
 - The sub-area codes (e.g. ย.9-1 to ย.9-30, ย.10-1 to ย.10-13, ย.8-1 to ย.8-26, ย.7-1 to ย.7-30, ย.5-1 to ย.5-37, ย.6-1 to ย.6-48, พ.3/4/5 sub-areas) are map labels; FAR/OSR are set at the zone-code level (e.g. all of ย.9-1..30 share FAR 7). Source: clause 7.

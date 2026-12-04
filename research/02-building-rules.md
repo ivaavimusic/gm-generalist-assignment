@@ -120,6 +120,7 @@ Solid wall to opening/balcony wall:
 
 ### 5.2 Parking (BMA 2544 clauses 83-88; verified in the primary text)
 - Condominium / residential complex (clause 83(3)-84(3)): applies to units >= 60 m2: **1 car per unit** (per "ห้องชุด" of 60 m2 or more).
+- Office (clause 83(6), 84(6), added 5 Dec): offices of 300 m2 or more of floor area per building: **1 car per 60 m2** of floor area. Medium (read in the scrambled table of the ordinance text).
 - Large buildings (clause 84(16)): 1 car per **120 m2** of floor area (exceptions: factories/warehouses 240 m2). Rule: compute the use-specific number and the large-building number and apply the HIGHER ("ให้ถือที่จอดรถจำนวนที่มากกว่าเป็นเกณฑ์บังคับ"). Fractions round up (clause 85, medium).
 - Space size (clause 86): 90-degree stall >= 2.40 x 5.00 m; parallel stall (or angle < 30 deg) >= 2.40 x 6.00 m; angle >= 30 deg >= 2.40 x 5.50 m. Drive aisle widths (clause 88): vehicle entrance >= 6 m (one-way >= 3.50 m); aisle for 90-deg parking >= 6 m; 30-60 deg >= 5.50 m; < 30 deg >= 3.50 m. Entrance centreline >= 20 m from the start of a road-junction curve (clause 89, medium). Off-plot parking must be <= 200 m walk (clause 87).
 - Outside Bangkok the area rule is 240 m2 (Autospinn secondary).

@@ -9,8 +9,28 @@ export type Multi = Pt[][][];
 export type Edge = { kind: "neighbour" } | { kind: "road"; road: number; width: number; frontage?: number };
 export type Zone = { code: string; far: number; osr: number };
 export type HeightClass = "low" | "mid" | "high";
+/** What the building is for. Left out means condo. */
+export type BuildingType = "condo" | "office";
 
-export type SiteInput = { plot: LonLat[]; edges: Edge[]; zone: Zone; bounds?: LonLat[] };
+export type SiteInput = { plot: LonLat[]; edges: Edge[]; zone: Zone; bounds?: LonLat[]; building_type?: BuildingType };
+
+/** What the zone allows for the building type on this plot (City plan 2556). */
+export type UseLimit = {
+  building_type: BuildingType;
+  /** false when the zone's rule for this type is not in the tool (designs then do not fit) */
+  modelled: boolean;
+  /** floor area allowed without the road or station condition, null for no limit */
+  free_up_to: number | null;
+  /** floor area allowed once the condition is met, null for no limit */
+  gated_up_to: number | null;
+  /** road right of way (and plot side along it) that meets the condition, m */
+  road: number;
+  /** the plot meets the condition (road, or a station within 500 m) */
+  open: boolean;
+  /** most floor area this type may have here, null for no limit */
+  max_gfa: number | null;
+  source: string;
+};
 
 export type PlotError =
   | { code: "too_few_corners"; n?: number; message?: string }
@@ -58,6 +78,8 @@ export type Analysis = {
   plot: { ring: Pt[]; edge_src: number[]; area: number };
   edges: Edge[];
   zone: Zone;
+  building_type: BuildingType;
+  use_limit: UseLimit;
   highrise: { allowed: boolean; road: number | null; frontage: number; width: number; allows_over_30000: boolean };
   warnings: Warning[];
   envelopes: EnvelopeResult[];
@@ -75,7 +97,7 @@ export type DesignInput = SiteInput & {
 };
 
 export type Strategy = "full_block" | "slender_tower" | "podium_tower";
-export type FloorUse = "lobby" | "parking" | "residential";
+export type FloorUse = "lobby" | "parking" | "residential" | "office";
 
 export type Floor = {
   z0: number;
@@ -88,7 +110,7 @@ export type Floor = {
 };
 
 export type Check = {
-  /** rule id from research/02 (FAR, OSR, PERM, ENV and Z-GATE are ours) */
+  /** rule id from research/02 (FAR, OSR, PERM, ENV, Z-GATE and Z-USE are ours) */
   id: string;
   label: string;
   value: number;
@@ -104,6 +126,7 @@ export type Check = {
 export type Design = {
   status: "fit";
   strategy: Strategy;
+  building_type: BuildingType;
   /** class whose rules the finished design falls under */
   class: HeightClass;
   /** class whose allowed space it was generated in */
@@ -121,11 +144,14 @@ export type Design = {
   open_space_share: number;
   min_open_space: number;
   permeable_needed: number;
-  /** estimates from stated assumptions (net to gross 75%, average unit 35 m²) */
+  /** estimates from stated assumptions (net to gross 75%, average unit 35 m²); an office has no units */
   estimates: {
     units: number;
     residential_area: number;
+    office_area: number;
     parking: number;
+    /** the use's own rule: condo units of 60 m² or more, office 1 per 60 m² */
+    parking_by_use: number;
     parking_by_units: number;
     parking_by_area: number;
     parking_capacity: number;
@@ -133,6 +159,9 @@ export type Design = {
   large_building: boolean;
   extra_large: boolean;
   eia_required: boolean;
+  /** the EIA threshold is a stated assumption (offices) */
+  eia_estimated: boolean;
+  use_limit: UseLimit;
   stopped_by: "floor_area_cap" | "height_limit" | "class_height" | "floor_limit";
   checks: Check[];
   passed: number;
@@ -145,7 +174,7 @@ export type UnfitDesign = {
   status: "unfit";
   strategy: Strategy;
   reason: {
-    code: "no_buildable_area" | "plate_too_small" | "no_rectangle" | "height_limit" | "no_room_for_tower" | "tower_too_small";
+    code: "no_buildable_area" | "plate_too_small" | "no_rectangle" | "height_limit" | "no_room_for_tower" | "tower_too_small" | "use_not_modelled";
     message: string;
   };
 };
@@ -332,6 +361,7 @@ export type ResolvedInput = SiteInput & {
   info: EdgeInfo[];
   zone_detected: boolean;
   needs_entry_choice: boolean;
+  building_type: BuildingType;
 };
 
 export type LiveInput = {
@@ -345,6 +375,8 @@ export type LiveInput = {
   /** input edge the user picked as the entry */
   entry: number | null;
   bounds?: LonLat[];
+  /** what the building is for (default condo) */
+  building_type?: BuildingType;
 };
 
 export type LiveResult =

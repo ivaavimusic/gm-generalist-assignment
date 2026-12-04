@@ -23,7 +23,7 @@ const AnalysisContext = createContext<LiveAnalysis | null>(null);
  * numbers from another.
  */
 export function AnalysisProvider({ children }: { children: ReactNode }) {
-  const { ring, overrides, zoneOverride, entry } = usePlot();
+  const { ring, overrides, zoneOverride, entry, buildingType } = usePlot();
   const [state, setState] = useState<LiveAnalysis>(EMPTY);
   const run = useMemo(
     () =>
@@ -40,8 +40,8 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
   );
   useEffect(() => {
     if (!ring) return;
-    run({ plot: ring, overrides, zone: zoneOverride, fallback_zone: DEFAULT_ZONE, entry });
-  }, [ring, overrides, zoneOverride, entry, run]);
+    run({ plot: ring, overrides, zone: zoneOverride, fallback_zone: DEFAULT_ZONE, entry, building_type: buildingType });
+  }, [ring, overrides, zoneOverride, entry, buildingType, run]);
   const value = ring ? state : EMPTY;
   return <AnalysisContext.Provider value={value}>{children}</AnalysisContext.Provider>;
 }
