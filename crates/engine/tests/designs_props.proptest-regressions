@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e8014f8fa8a927cc974af00e7ea08acd23f2acdc6b2a161386085ca6416530af # shrinks to (plot, edges, zone, entry, station) = ([[92.42002746165667, 54.197822861272925], [62.1176376970822, 95.67062243667614], [22.1335006576037, 83.4100711873995], [11.414342417264841, 59.32110539469521], [15.767676598226416, 4.569108719761807], [57.652493299734914, 26.240764366993076], [79.51774169819984, 25.735095045103087]], [Road { road: 2, width: 1.999082506892504 }, Road { road: 2, width: 1.7999999999999998 }, Road { road: 1, width: 33.238158219896135 }, Road { road: 1, width: 3.0 }, Road { road: 1, width: 3.0 }, Road { road: 1, width: 3.0 }, Road { road: 2, width: 1.7999999999999998 }], Zone { code: "ย.7", far: 5.0, osr: 0.06 }, None, true)

@@ -2,9 +2,7 @@
 //! zones and entry sides. Every assertion is checked from the geometry here, not taken from the
 //! design's own checklist (which must also pass).
 use engine::*;
-use engine::Strategy as Plan;
 use proptest::prelude::*;
-use proptest::strategy::Strategy;
 
 fn star(n: usize, jit: &[f64], rad: &[f64]) -> Vec<Pt> {
     (0..n)
@@ -131,15 +129,26 @@ proptest! {
                 prop_assert!(multi_area(&difference(&f.outline, ground)) < 1e-2);
             }
 
-            // podium tower: the tower is set 3 m in from the podium
-            if d.strategy == Plan::PodiumTower {
+            // podium tower: the tower is set 3 m in from the podium. Every point 2.99 m around the
+            // tower's outline is inside the podium (the podium can come as touching pieces split
+            // along a step line, so distances to its rings would see the seam)
+            if d.strategy == MassingStrategy::PodiumTower {
                 let podium = &d.floors[0].outline;
+                let inside = |p: Pt| podium.iter().any(|s| point_in_shape(p, s));
                 for f in d.floors.iter().filter(|f| f.use_ == FloorUse::Residential) {
-                    for q in f.outline.iter().flatten().flatten() {
-                        for r in podium.iter().flatten() {
-                            let k = r.len();
-                            for j in 0..k {
-                                prop_assert!(seg_dist(*q, r[j], r[(j + 1) % k]) >= 3.0 - 1e-3);
+                    for r in f.outline.iter().flatten() {
+                        let k = r.len();
+                        for j in 0..k {
+                            let (p0, p1) = (r[j], r[(j + 1) % k]);
+                            let steps = (len(sub(p1, p0)) / 0.5).ceil().max(1.0) as usize;
+                            for s in 0..steps {
+                                let t = s as f64 / steps as f64;
+                                let c = [p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1])];
+                                for a in 0..24 {
+                                    let th = std::f64::consts::TAU * a as f64 / 24.0;
+                                    let q = [c[0] + 2.99 * th.cos(), c[1] + 2.99 * th.sin()];
+                                    prop_assert!(inside(q), "tower point {:?} within 3 m of the podium edge", c);
+                                }
                             }
                         }
                     }

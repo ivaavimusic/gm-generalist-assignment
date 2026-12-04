@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { analyse, engineReady, type EngineResult } from "@/lib/engine";
+import { analyse, designs, engineReady, type DesignsResult, type EngineResult, type Strategy } from "@/lib/engine";
+
+const STRATEGY_NAME: Record<Strategy, string> = {
+  full_block: "Full block",
+  slender_tower: "Slender tower",
+  podium_tower: "Podium and tower",
+};
 
 // A 40 by 30 m plot in Thonglor with a 24 m road on its first edge. Proves the wasm engine runs.
 const SAMPLE = {
@@ -27,6 +33,8 @@ export default function EngineCheck() {
   const [result, setResult] = useState<EngineResult | null>(null);
   const [ms, setMs] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  const [designResult, setDesignResult] = useState<DesignsResult | null>(null);
+  const [designMs, setDesignMs] = useState<number | null>(null);
 
   useEffect(() => {
     engineReady()
@@ -35,6 +43,9 @@ export default function EngineCheck() {
         const r = await analyse(SAMPLE);
         setResult(r.result);
         setMs(r.ms);
+        const d = await designs(SAMPLE);
+        setDesignResult(d.result);
+        setDesignMs(d.ms);
       })
       .catch(() => setFailed(true));
   }, []);
@@ -66,6 +77,43 @@ export default function EngineCheck() {
               </>
             )}
             {result?.ok === false && <span>Engine error {result.error.code}</span>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Generated designs</CardTitle>
+            <CardDescription>Three strategies built from the same plot and rules, each with its checklist</CardDescription>
+          </CardHeader>
+          <CardContent className="mono flex flex-col gap-3 text-sm" data-testid="engine-designs">
+            {designResult === null && !failed && <span className="text-muted-foreground">Generating designs</span>}
+            {designResult?.ok === true && (
+              <>
+                {designResult.designs.map((d) =>
+                  d.status === "fit" ? (
+                    <div key={d.strategy} className="flex flex-col gap-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{STRATEGY_NAME[d.strategy]}</span>
+                        <Badge variant="outline">{d.class}</Badge>
+                        <Badge variant={d.failed === 0 ? "secondary" : "destructive"}>
+                          {d.passed} of {d.passed + d.failed} checks pass
+                        </Badge>
+                      </span>
+                      <span className="text-muted-foreground">
+                        {d.floors.length} floors, {d.height.toFixed(1)} m, floor area {d.gfa.toFixed(0)} m², FAR {d.far.toFixed(2)}, open space{" "}
+                        {(d.open_space_share * 100).toFixed(0)}%, about {d.estimates.units} units and {d.estimates.parking} parking spaces (estimated)
+                      </span>
+                    </div>
+                  ) : (
+                    <div key={d.strategy} className="flex flex-col gap-1">
+                      <span className="font-medium">{STRATEGY_NAME[d.strategy]}</span>
+                      <span className="text-muted-foreground">{d.reason.message}</span>
+                    </div>
+                  ),
+                )}
+                <span>Computed in {designMs?.toFixed(1)} ms</span>
+              </>
+            )}
+            {designResult?.ok === false && <span>Engine error {designResult.error.code}</span>}
           </CardContent>
         </Card>
       </main>

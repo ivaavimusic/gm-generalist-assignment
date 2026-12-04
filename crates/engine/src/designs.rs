@@ -59,14 +59,14 @@ const RASTER: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Strategy {
+pub enum MassingStrategy {
     FullBlock,
     SlenderTower,
     PodiumTower,
 }
 
-impl Strategy {
-    pub const ALL: [Strategy; 3] = [Strategy::FullBlock, Strategy::SlenderTower, Strategy::PodiumTower];
+impl MassingStrategy {
+    pub const ALL: [MassingStrategy; 3] = [MassingStrategy::FullBlock, MassingStrategy::SlenderTower, MassingStrategy::PodiumTower];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -126,7 +126,7 @@ pub struct Estimates {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Design {
-    pub strategy: Strategy,
+    pub strategy: MassingStrategy,
     /// the class whose rules the finished design falls under (by its height and floor area)
     pub class: HeightClass,
     /// the class whose allowed space it was generated in
@@ -172,7 +172,7 @@ fn unfit(code: &'static str, message: impl Into<String>) -> Unfit {
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum DesignResult {
     Fit(Box<Design>),
-    Unfit { strategy: Strategy, reason: Unfit },
+    Unfit { strategy: MassingStrategy, reason: Unfit },
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -554,7 +554,7 @@ pub fn design_mesh(floors: &[Floor]) -> Mesh {
     Mesh { positions: pos, indices: idx, top_indices: top }
 }
 
-fn finish(ctx: &Ctx, strategy: Strategy, c: Candidate) -> Design {
+fn finish(ctx: &Ctx, strategy: MassingStrategy, c: Candidate) -> Design {
     let a = ctx.a;
     let gfa = c.gfa();
     let height = c.floors.last().map_or(0.0, |f| f.z1);
@@ -638,16 +638,16 @@ pub fn designs(a: &Analysis, opts: &DesignOptions) -> Vec<DesignResult> {
     let l = len(sub(q, p));
     let inward = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
     let ctx = Ctx { a, opts, entry, inward, entry_angle: (q[1] - p[1]).atan2(q[0] - p[0]), cache: RefCell::new(HashMap::new()) };
-    Strategy::ALL
+    MassingStrategy::ALL
         .iter()
         .map(|&s| {
             let mut best: Option<Design> = None;
             let mut reasons: Vec<Unfit> = vec![];
             for env in &a.envelopes {
                 let made = match s {
-                    Strategy::FullBlock => full_block(&ctx, env),
-                    Strategy::SlenderTower => slender_tower(&ctx, env),
-                    Strategy::PodiumTower => podium_tower(&ctx, env),
+                    MassingStrategy::FullBlock => full_block(&ctx, env),
+                    MassingStrategy::SlenderTower => slender_tower(&ctx, env),
+                    MassingStrategy::PodiumTower => podium_tower(&ctx, env),
                 };
                 match made {
                     Ok(c) => {

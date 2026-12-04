@@ -18,7 +18,7 @@ pub mod validate;
 
 pub use caps::{Caps, Zone};
 pub use checks::{Bound, Check};
-pub use designs::{Design, DesignOptions, DesignResult, Floor, FloorUse, Stop, Strategy, Unfit, design_mesh, designs};
+pub use designs::{Design, DesignOptions, DesignResult, Floor, FloorUse, Stop, MassingStrategy, Unfit, design_mesh, designs};
 pub use envelope::{Beyond, Envelope, Limit, LimitSource};
 pub use frame::LocalFrame;
 pub use geom::*;

@@ -38,7 +38,7 @@ fn rectangle_on_main_road() {
     // A: 504 m² per floor, 16 floors = 8,064, top floor trimmed to 335.99 -> 8,399.99 m², 51 m
     let a = fit(&out[0]);
     all_pass(a);
-    assert_eq!(a.strategy, Strategy::FullBlock);
+    assert_eq!(a.strategy, MassingStrategy::FullBlock);
     assert_eq!(a.class, HeightClass::High);
     assert_eq!(a.floors.len(), 17);
     assert!(a.floors[..16].iter().all(|f| close(f.area, 504.0, 0.01)));
@@ -216,3 +216,5 @@ fn rect_fits_exactly() {
     let r = best_rect(&region, &angles, 1.0, RectLimits { max_side: 40.0, min_side: 8.0 }, None).unwrap();
     assert!(r.area() > 390.0, "{r:?}");
 }
+
+
