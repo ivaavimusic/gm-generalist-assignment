@@ -1,0 +1,14 @@
+[package]
+name = "api"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
+hybrid-crypto = { version = "0.1.0", path = "../hybrid-crypto" }
+serde = "1.0.229"
+serde_json = "1.0.154"
+worker = "0.9.0"
+
+[lib]
+crate-type = ["cdylib"]
