@@ -51,6 +51,10 @@ function ringOf(f: GeoJSONStoreFeatures | undefined): LonLat[] | null {
   return coords.slice(0, -1).map(([x, y]) => [x, y]);
 }
 
+/** A lot on Thong Lo (24 m road, zone ย.9, high-rise possible, no warnings) found with the
+ * `find_lots` helper in crates/engine-wasm/tests/break_it.rs. */
+const DEFAULT_LOT: [number, number] = [100.5837, 13.7364];
+
 /** Terra Draw on the map: pen, preset shapes and selecting the one plot, with live validation. It holds the outline; the handles write to it through `setOutline`. */
 export function usePlotDrawing() {
   const map = useMap();
@@ -187,7 +191,8 @@ export function usePlotDrawing() {
     (id: PresetId) => {
       const draw = drawRef.current;
       if (!draw || !map) return;
-      const c = map.getCenter();
+      // zoomed out, the map centre is often a road; start on a clean roadside lot instead
+      const c = map.getZoom() < 17 ? { lng: DEFAULT_LOT[0], lat: DEFAULT_LOT[1] } : map.getCenter();
       const r = presetRing(id, [c.lng, c.lat]);
       draw.clear();
       const out = draw.addFeatures([

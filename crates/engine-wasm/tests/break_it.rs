@@ -175,3 +175,29 @@ fn zone_boundary_uses_the_stricter_zone() {
     println!("{found} boundary crossings checked");
     assert!(found > 0, "no zone boundary crossing found in the scan");
 }
+
+/// Helper, run by hand: lots near the middle of the demo area where the default rectangle faces a
+/// road without covering it (`cargo test --release -p engine-wasm --test break_it find_lots -- --ignored --nocapture`).
+#[test]
+#[ignore]
+fn find_lots() {
+    let rect = vec![(-20.0, -15.0), (20.0, -15.0), (20.0, 15.0), (-20.0, 15.0)];
+    for i in 0..40 {
+        for j in 0..40 {
+            let c = (100.578 + i as f64 * 0.0003, 13.731 + j as f64 * 0.0003);
+            let r = run(c, &rect);
+            if error_code(&r).is_some() {
+                continue;
+            }
+            let ws = r.live["site"]["site"]["warnings"].as_array().cloned().unwrap_or_default();
+            if !ws.is_empty() {
+                continue;
+            }
+            let roads = r.live["input"]["edges"].as_array().unwrap().iter().filter(|e| e["kind"] == "road").map(|e| e["width"].as_f64().unwrap()).collect::<Vec<_>>();
+            let high = r.live["analysis"]["envelopes"].as_array().unwrap().iter().any(|e| e["class"] == "high");
+            if roads.len() == 1 && roads[0] >= 10.0 && high {
+                println!("{:.6},{:.6} road {:?} zone {}", c.0, c.1, roads, r.live["input"]["zone"]["code"]);
+            }
+        }
+    }
+}
