@@ -32,6 +32,8 @@ type TrackOptions = { slop?: number; shared?: { abort: () => void } };
  */
 export function useTransformGestures(d: Drawing) {
   const { map, setOutline, setCorner, settle } = d;
+  // a whole drag is one undo step
+  const { hold, release } = d.history;
   const [live, setLive] = useState<Live>(null);
   const busy = useRef(false);
   const moving = useRef(false);
@@ -65,6 +67,7 @@ export function useTransformGestures(d: Drawing) {
         if (ev.pointerId !== id) return;
         if (!step) {
           if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < slop) return;
+          hold();
           step = begin();
         }
         pending = ev;
@@ -81,6 +84,7 @@ export function useTransformGestures(d: Drawing) {
         stop.current = null;
         setLive(null);
         settle();
+        if (step) release();
         end?.(!!step);
       };
       const onUp = (ev: PointerEvent) => {
@@ -107,7 +111,7 @@ export function useTransformGestures(d: Drawing) {
       window.addEventListener("pointerdown", onSecond, true);
       stop.current = finish;
     },
-    [map, settle],
+    [map, settle, hold, release],
   );
 
   /** Drag a scale handle. Corners keep the proportions (Shift frees them), edges stretch one way (Shift keeps the proportions), Alt scales about the centre. */

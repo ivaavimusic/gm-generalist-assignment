@@ -1,6 +1,6 @@
 "use client";
 
-import { MousePointer2Icon, PenLineIcon, SquareIcon, Trash2Icon } from "lucide-react";
+import { MousePointer2Icon, PenLineIcon, Redo2Icon, SquareIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme";
@@ -37,6 +37,8 @@ export function ToolRail({ d }: { d: Drawing }) {
       <Tool label="Trapezoid" icon={<TrapezoidIcon />} disabled={!d.ready} onClick={() => d.placePreset("trapezoid")} />
       <div className="rail-sep" />
       <Tool label="Clear plot" icon={<Trash2Icon />} disabled={!d.hasPlot} onClick={d.clear} />
+      <Tool label="Undo" icon={<Undo2Icon />} disabled={!d.history.canUndo} onClick={d.history.undo} />
+      <Tool label="Redo" icon={<Redo2Icon />} disabled={!d.history.canRedo} onClick={d.history.redo} />
       <div className="rail-sep" />
       <ThemeToggle />
     </nav>

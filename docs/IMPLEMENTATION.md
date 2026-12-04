@@ -97,7 +97,18 @@ Files: `geometry.ts` (local metres, frame box, rotate, scale), `use-transform-ge
   - Corner dragged across the far edge: stays at the last allowed place, status says the outline cannot cross itself, clears on release.
   - Fields: 55.5 and 20 give 55.5 x 20.0 m and 1,110 m²; angle 30 turns it; letters are ignored.
   - 390 px wide with touch events: corner within 0.01 px, scale and the bar's drag-to-rotate work, the bar fits.
-- Not yet: handles are not reachable by keyboard alone (the number boxes and rotate buttons are); no undo.
+- Not yet: handles are not reachable by keyboard alone (the number boxes and rotate buttons are).
+
+### Undo, redo and keys (5 Dec)
+
+Files: `use-plot-history.ts` (the history), `use-plot-shortcuts.ts` (every plot key, one keydown handler), `restore` in `use-plot-drawing.ts`.
+
+- **What is remembered.** Outline, edge overrides (road or neighbour, widths), zone override and entry side, plus the frame angle so undoing a rotation turns the frame back. Last 50 steps.
+- **One step per finished action.** The history watches the plot state, so every edit counts wherever it comes from: preset, pen plot, clear or delete, rotate buttons, typed W, D and Angle, delete corner, road and neighbour switches, width, entry side. A drag (move, corner, new corner, scale, rotate) holds the history from its first movement and lets go on release, so it is one step. Repeats of the same outline (Terra Draw echoing it back, within the 8 decimal rounding) are not steps. A new pen plot sets its outline in the same update as the reset of the old edits, so it is one step too.
+- **Undo and redo** put the snapshot back through Terra Draw: `setOutline` when the plot is there, a fresh feature when the plot was deleted, `clear` when the snapshot has no plot. Undo leaves the pen if it is out. A new action clears redo.
+- **Buttons.** Undo and Redo at the start of the plot bar, and in the left rail (so redo still works after undoing a plot away, when the bar is gone). Disabled when there is nothing to undo or redo, and during a drag.
+- **Keys.** Cmd or Ctrl + Z undo; Cmd or Ctrl + Shift + Z and Ctrl + Y redo. Delete or Backspace removes the picked corner, or else the selected plot. Escape lets go of the picked corner, or else of the plot (Terra Draw's own Escape is off). All ignored while typing in a field or inside a popover, which keep their own keys.
+- **Tested in the browser** (scripted, port 3627): Rectangle, rotate left twice, undo twice gives the exact starting outline and angle 0, redo once gives the first rotation and angle -15. A 7 frame corner drag undoes in one step. Typed width 55 undoes to 40 and redoes. Road switch on edge 1 undoes and redoes. Delete and Backspace remove the plot and Cmd + Z brings it back. Backspace and Cmd + Z inside the W box leave the plot alone. Pen plot over a rectangle undoes to the rectangle and redoes to the pen plot. Six undos from six actions reach no plot.
 
 ## 6. Site data (`crates/site`, Rust)
 
