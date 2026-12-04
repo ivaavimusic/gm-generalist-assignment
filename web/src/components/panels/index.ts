@@ -1,2 +1,2 @@
 export { usePanelOpen } from "./use-panel-open";
-export { PanelToggle } from "./panel-toggle";
+export { PanelChevron, PanelHeader } from "./panel-toggle";

@@ -41,6 +41,32 @@ function edgeLines(input: ResolvedInput | null): FeatureCollection<LineString, E
   };
 }
 
+const SIDES = ["East", "North east", "North", "North west", "West", "South west", "South", "South east"];
+
+/** Which way an edge faces, from its outward normal (CCW ring in lon and lat). */
+function sideOf(ring: LonLat[], i: number) {
+  const a = ring[i];
+  const b = ring[(i + 1) % ring.length];
+  const k = Math.cos((a[1] * Math.PI) / 180);
+  let area = 0;
+  for (let j = 0; j < ring.length; j++) {
+    const p = ring[j];
+    const q = ring[(j + 1) % ring.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  // outward normal: right of the edge for a CCW ring, left for CW
+  const dx = (b[0] - a[0]) * k;
+  const dy = b[1] - a[1];
+  const [nx, ny] = area > 0 ? [dy, -dx] : [-dy, dx];
+  const deg = (Math.atan2(ny, nx) * 180) / Math.PI;
+  return SIDES[(Math.round(deg / 45) + 8) % 8];
+}
+
+/** The road's English name, or the side of the plot it runs along when the BMA data has no name. */
+function roadLabel(input: ResolvedInput, i: number) {
+  return shortRoadName(input.info[i]?.name) ?? `${sideOf(input.plot as LonLat[], i)} road`;
+}
+
 /** Thick line along road edges and an invisible wide line on every edge for clicks. */
 function useEdgeLayers(map: Drawing["map"], input: ResolvedInput | null, onEdge: (i: number) => void, enabled: boolean) {
   const palette = useScenePalette();
@@ -178,15 +204,23 @@ function EdgeDetails({ i, input, analysis }: { i: number; input: ResolvedInput; 
     });
   const reset = () => set((o) => void (o[i] = null));
 
-  const title = isRoad ? (shortRoadName(name) ?? "Road marked by you") : "Neighbour side";
+  const title = isRoad ? roadLabel(input, i) : `${sideOf(input.plot as LonLat[], i)} side, neighbour`;
   const where =
-    info?.source === "user" ? "Set by you" : info?.source === "detected" ? "From BMA road data" : "No road in the BMA data";
+    info?.source === "user" ? "Changed by you" : info?.source === "detected" ? "From BMA road data" : "No road in the BMA data";
+  const thai = name && shortRoadName(name) !== name ? name : null;
 
   return (
     <>
       <PopoverHeader>
         <PopoverTitle>{title}</PopoverTitle>
-        <PopoverDescription>{name && shortRoadName(name) !== name ? name : where}</PopoverDescription>
+        <PopoverDescription>
+          {where}
+          {thai && (
+            <span className="site-popover-thai" lang="th">
+              {thai}
+            </span>
+          )}
+        </PopoverDescription>
       </PopoverHeader>
       <div className="site-row">
         <Label htmlFor={`site-road-${i}`}>Faces a public road</Label>
@@ -212,19 +246,19 @@ function EdgeDetails({ i, input, analysis }: { i: number; input: ResolvedInput; 
             <dt>Height at the building line</dt>
             <dd>{fmtWidth(Math.round(rule.height * 100) / 100)}</dd>
           </div>
-          <p className="site-note">
-            {CLASS_LABEL[env.class]}
-            {rule.by?.kind === "road" && edge?.kind === "road" && rule.by.road !== edge.road ? ", set by the wider road" : ""}
-          </p>
+          <div className="site-row">
+            <dt>For buildings</dt>
+            <dd>{CLASS_LABEL[env.class]}</dd>
+          </div>
+          {rule.by?.kind === "road" && edge?.kind === "road" && rule.by.road !== edge.road && (
+            <p className="site-note">Height set by the wider road</p>
+          )}
         </dl>
       )}
       {info?.source === "user" && (
-        <div className="site-row">
-          <span className="site-note">{where}</span>
-          <Button variant="ghost" size="xs" onClick={reset}>
-            Use map data
-          </Button>
-        </div>
+        <Button variant="outline" size="sm" className="w-full" onClick={reset}>
+          Use map data
+        </Button>
       )}
     </>
   );
@@ -259,8 +293,9 @@ export function SiteOverlay({ d }: { d: Drawing }) {
   const anchors = live.edges.map((e, i) => {
     const a = pts[i];
     const b = pts[(i + 1) % n];
-    // a road label sits a quarter of the way along its edge, clear of the frame's size badge mid side
-    const t = e.kind === "road" ? 0.25 : 0.5;
+    // a quarter of the way along its edge, clear of the frame's size badge mid side; the same spot
+    // for a road label and a neighbour anchor, so the popover stays put when an edge is switched
+    const t = 0.25;
     const mx = a.x + (b.x - a.x) * t;
     const my = a.y + (b.y - a.y) * t;
     let nx = -(b.y - a.y);
@@ -273,7 +308,7 @@ export function SiteOverlay({ d }: { d: Drawing }) {
       ny = -ny;
     }
     // past the frame and its side handles
-    const off = e.kind === "road" ? 44 : 0;
+    const off = 44;
     return { i, e, x: mx + nx * off, y: my + ny * off };
   });
 
@@ -296,7 +331,7 @@ export function SiteOverlay({ d }: { d: Drawing }) {
     const b = pts[(i + 1) % n];
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     const cur = roadChoices.get(e.road);
-    const name = `${shortRoadName(live.info[i]?.name) ?? "Road"} ${fmtWidth(e.width)}`;
+    const name = `${roadLabel(live, i)} ${fmtWidth(e.width)}`;
     if (!cur || len > cur.len) roadChoices.set(e.road, { edge: i, len, name });
   });
   const entryEdge = live.entry_edge;
@@ -321,7 +356,7 @@ export function SiteOverlay({ d }: { d: Drawing }) {
           >
             {e.kind === "road" && (
               <>
-                {shortRoadName(live.info[i]?.name) ?? "Road"} · {fmtWidth(e.width)}
+                {roadLabel(live, i)} · {fmtWidth(e.width)}
               </>
             )}
           </PopoverTrigger>

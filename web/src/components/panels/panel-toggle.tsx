@@ -1,18 +1,23 @@
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CardHeader } from "@/components/ui/card";
 import { CollapsibleTrigger } from "@/components/ui/collapsible";
 
-/** Fold or unfold button for a floating panel header. */
-export function PanelToggle({ open, label }: { open: boolean; label: string }) {
+/** The whole panel header folds or opens the panel. */
+export function PanelHeader({ open, label, children }: { open: boolean; label: string; children: React.ReactNode }) {
   return (
-    <CollapsibleTrigger
-      render={
-        <Button variant="ghost" size="icon-sm" className="panel-toggle" aria-label={open ? `Fold ${label}` : `Open ${label}`} data-open={open || undefined} />
-      }
-    >
-      <ChevronDownIcon />
+    <CollapsibleTrigger nativeButton={false} render={<CardHeader />} aria-label={open ? `Fold ${label}` : `Open ${label}`}>
+      {children}
     </CollapsibleTrigger>
+  );
+}
+
+/** Chevron at the end of a panel header, turned when open. */
+export function PanelChevron({ open }: { open: boolean }) {
+  return (
+    <span className="panel-toggle" data-open={open || undefined} aria-hidden>
+      <ChevronDownIcon className="size-4" />
+    </span>
   );
 }

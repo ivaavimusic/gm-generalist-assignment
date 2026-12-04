@@ -1,9 +1,9 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
-import { PanelToggle, usePanelOpen } from "@/components/panels";
+import { PanelChevron, PanelHeader, usePanelOpen } from "@/components/panels";
 import { zoneCodeEn } from "@/lib/road-names";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveAnalysisContext } from "@/components/draw";
@@ -25,7 +25,7 @@ export function RulesPanel() {
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} render={<Card size="sm" className="floating-panel" />}>
-      <CardHeader>
+      <PanelHeader open={open} label="rules">
         <CardTitle>
           <span className="mono">Rules</span>
         </CardTitle>
@@ -35,9 +35,9 @@ export function RulesPanel() {
             : `${zoneCodeEn((site?.ok && site.site.zone && input?.zone_detected ? site.site.zone.subzone : null) ?? input?.zone.code ?? result.zone.code)} · ${CLASS_LABEL[current]} · up to ${env.max_height.toLocaleString(undefined, { maximumFractionDigits: 1 })} m`}
         </CardDescription>
         <CardAction>
-          <PanelToggle open={open} label="rules" />
+          <PanelChevron open={open} />
         </CardAction>
-      </CardHeader>
+      </PanelHeader>
       <CollapsibleContent render={<CardContent className="flex flex-col gap-3" />}>
         <Tabs value={current} onValueChange={(v) => setHeightClass(v as HeightClass)}>
           <TabsList>

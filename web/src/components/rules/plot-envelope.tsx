@@ -25,7 +25,10 @@ function overlaps(b: LonLat[], plot: LonLat[]) {
   const c: LonLat = [b.reduce((a, p) => a + p[0], 0) / n, b.reduce((a, p) => a + p[1], 0) / n];
   return inside(c, plot) || b.some((p) => inside(p, plot)) || plot.some((p) => inside(p, b));
 }
+import { setReplacedCount } from "./replaced-store";
 import { useView } from "./view-context";
+
+const REPLACED = "gm-replaced-buildings";
 
 /** The allowed space for the class picked in the rules panel, in 3D on the map. `style` (optional) changes its look, e.g. faint behind a design. */
 export function PlotEnvelope({ style }: { style?: EnvelopeLayerProps["style"] } = {}) {
@@ -38,8 +41,20 @@ export function PlotEnvelope({ style }: { style?: EnvelopeLayerProps["style"] } 
   // and they would hide the allowed space
   useEffect(() => {
     if (!map || !map.getLayer(LAYER.buildings)) return;
+    // the replaced buildings stay as a faint dashed outline, so it is clear something was there
+    if (!map.getLayer(REPLACED)) {
+      map.addLayer({
+        id: REPLACED,
+        type: "line",
+        source: LAYER.buildings,
+        filter: ["in", ["id"], ["literal", []]],
+        paint: { "line-color": "#8a8a8a", "line-width": 1, "line-dasharray": [2, 2], "line-opacity": 0.8 },
+      });
+    }
     if (!ring) {
       map.setFilter(LAYER.buildings, null);
+      map.setFilter(REPLACED, ["in", ["id"], ["literal", []]]);
+      setReplacedCount(0);
       return;
     }
     const ids = new Set<number>();
@@ -48,6 +63,8 @@ export function PlotEnvelope({ style }: { style?: EnvelopeLayerProps["style"] } 
       if (overlaps(f.geometry.coordinates[0] as LonLat[], ring)) ids.add(f.id);
     }
     map.setFilter(LAYER.buildings, ["!", ["in", ["id"], ["literal", [...ids]]]] as maplibregl.FilterSpecification);
+    map.setFilter(REPLACED, ["in", ["id"], ["literal", [...ids]]] as maplibregl.FilterSpecification);
+    setReplacedCount(ids.size);
   }, [map, ring]);
 
   const analysis = result?.ok ? result : null;

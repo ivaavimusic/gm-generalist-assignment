@@ -146,7 +146,11 @@ export function BaseMap() {
         mapRef.current = map;
         if (process.env.NODE_ENV !== "production") window.__gmMap = map;
         setMap(map);
-        map.once("idle", () => setState("ready"));
+        map.once("idle", () => {
+          setState("ready");
+          // the compact attribution opens itself on wide screens; keep it folded until the i is pressed
+          map?.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+        });
       });
       map.on("error", (e) => {
         // a missing tile is fine; only a failed style or data load leaves the map unusable

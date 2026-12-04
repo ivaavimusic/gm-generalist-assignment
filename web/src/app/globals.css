@@ -426,6 +426,13 @@
  beside each road edge, an unseen anchor on other edges (keyboard reachable), the zone chip and entry choice under the plot */
 .site-overlay { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .site-overlay > * { position: absolute; pointer-events: auto; }
+/* pinned to the map: they move every frame, so only colours animate (a position transition makes them trail) */
+.site-road-label, .site-edge-anchor, .site-bar, .plot-actions, .plot-actions *, .plot-rotate-handle, .plot-size-badge {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+}
+.floating-panel [data-slot="card-header"][role="button"] { cursor: pointer; user-select: none; }
+.floating-panel [data-slot="card-header"][role="button"]:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: inherit; }
+.site-popover-thai { display: block; font-size: 0.75rem; }
 .site-road-label { transform: translate(-50%, -50%); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .site-edge-anchor { width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; transform: translate(-50%, -50%); }
 .site-edge-anchor:focus-visible { width: 12px; height: 12px; opacity: 1; border-radius: 999px; outline: 2px solid var(--ring); background: var(--background); }

@@ -46,7 +46,8 @@ function siteWarning(w: SiteWarning, input: ResolvedInput): string | null {
     case "low_confidence_road":
       return detected(w.edge) ? "One road match is uncertain, tap the road to check it" : null;
     case "plot_overlaps_road":
-      return detected(w.edge) ? "The plot reaches into the road" : null;
+      // a road through the plot matches no edge, so this shows whatever the edges say
+      return "The plot covers part of a public road, move it off the road";
     case "outside_zone_data":
       return input.zone_detected ? null : `Outside the zone map, ${zoneCodeEn(input.zone.code)} rules used`;
     case "partly_outside_zone_data":
@@ -91,5 +92,6 @@ export function statusMessage(result: EngineResult | null, site: SiteResult | nu
   if (!base || base.tone === "error") return base;
   const [first] = siteMessages(site, input);
   if (!first) return base;
-  return { tone: "warn", text: `${base.text} · ${first}` };
+  const onRoad = site?.ok && site.site.warnings.some((w) => w.code === "plot_overlaps_road");
+  return { tone: onRoad ? "error" : "warn", text: `${base.text} · ${first}` };
 }

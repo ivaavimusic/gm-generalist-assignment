@@ -3,14 +3,18 @@
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { PanelToggle, usePanelOpen } from "@/components/panels";
+import { Card, CardAction, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
+import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
+import { PanelChevron, PanelHeader, usePanelOpen } from "@/components/panels";
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useLiveAnalysisContext, usePlot } from "@/components/draw";
 import type { Design, DesignResult } from "@/lib/engine";
 import { checksText, checkValues, designRows, far, floorsText, m, m2, sortedChecks, STRATEGIES, STRATEGY_LETTER, STRATEGY_NAME } from "./design-data";
 import { useDesigns } from "./designs-context";
+
+// sideways trackpad swipes scroll the cards (up and down still scrolls the panel)
+const WHEEL = [WheelGesturesPlugin()];
 
 function DesignCard({ d, selected, onPick }: { d: DesignResult; selected: boolean; onPick: () => void }) {
   return (
@@ -100,7 +104,7 @@ export function DesignsPanel() {
       onOpenChange={setOpen}
       render={<Card size="sm" className="designs-panel floating-panel" data-busy={busy || undefined} />}
     >
-      <CardHeader>
+      <PanelHeader open={open} label="designs">
         <CardTitle>
           <span className="mono">Designs</span>
         </CardTitle>
@@ -115,14 +119,14 @@ export function DesignsPanel() {
           <span className="designs-busy mono" aria-live="polite">
             {busy ? "Updating" : ""}
           </span>
-          <PanelToggle open={open} label="designs" />
+          <PanelChevron open={open} />
         </CardAction>
-      </CardHeader>
+      </PanelHeader>
       <CollapsibleContent render={<CardContent className="flex flex-col gap-3" />}>
         {failed && !result && <p className="text-sm text-destructive">Designs could not be worked out</p>}
         {!result && !failed && <p className="text-sm text-muted-foreground">Working out designs</p>}
         {list.length > 0 && (
-          <Carousel setApi={setApi} opts={{ align: "start", containScroll: "trimSnaps" }} aria-label="Designs">
+          <Carousel setApi={setApi} opts={{ align: "start", containScroll: "trimSnaps" }} plugins={WHEEL} aria-label="Designs">
             <CarouselContent className="-ml-2">
               {list.map((d) => (
                 <CarouselItem key={d.strategy} className="basis-[46%] pl-2">
