@@ -176,6 +176,10 @@ fn max_rect_axis(rings: &[&Ring], cell: f64, lim: RectLimits) -> Option<(Pt, f64
                     let x0 = lo[0] + left as f64 * cell + (bw - w) / 2.0;
                     let y0b = lo[1] + (j + 1 - hh) as f64 * cell + (bd - d) / 2.0;
                     best = Some((w * d, [x0, y0b], w, d));
+                    // nothing can beat a full max_side square: stop scanning (large plots)
+                    if w * d >= lim.max_side * lim.max_side - 1e-9 {
+                        return best.map(|b| (b.1, b.2, b.3));
+                    }
                 }
             }
             stack.push(i);
@@ -190,14 +194,37 @@ pub fn fits(r: &Rect, region: &Multi) -> bool {
 }
 
 /// Largest rectangle at angle `theta` (radians), in world coordinates.
+/// Each part of the region gets its own raster, anchored at its own corner, so a part is never
+/// cut down by a grid laid out from another part. If no rectangle reaches `min_side` on the
+/// raster, the search is run again one cell short of it: the winner is grown to the exact
+/// boundary afterwards and checked against `min_side` then (a part 8.1 m wide off the grid holds
+/// only 7 whole cells).
 pub fn max_rect_at(region: &Multi, theta: f64, cell: f64, lim: RectLimits) -> Option<Rect> {
     let (c, s) = ((-theta).cos(), (-theta).sin());
-    let rr: Vec<Ring> = region.iter().flatten().map(|r| r.iter().map(|p| rot(*p, c, s)).collect()).collect();
-    let refs: Vec<&Ring> = rr.iter().collect();
-    let (lo, w, d) = max_rect_axis(&refs, cell, lim)?;
+    let parts: Vec<Vec<Ring>> = region.iter().map(|sh| sh.iter().map(|r| r.iter().map(|p| rot(*p, c, s)).collect()).collect()).collect();
+    let search = |lim: RectLimits| {
+        let mut best: Option<(Pt, f64, f64)> = None;
+        for part in &parts {
+            let refs: Vec<&Ring> = part.iter().collect();
+            if let Some(r) = max_rect_axis(&refs, cell, lim)
+                && best.is_none_or(|b| r.1 * r.2 > b.1 * b.2 + 1e-9)
+            {
+                best = Some(r);
+                if r.1 * r.2 >= lim.max_side * lim.max_side - 1e-9 {
+                    break;
+                }
+            }
+        }
+        best
+    };
+    let (lo, w, d) = search(lim).or_else(|| search(RectLimits { min_side: (lim.min_side - cell).max(cell), ..lim }))?;
     let centre = rot([lo[0] + w / 2.0, lo[1] + d / 2.0], theta.cos(), theta.sin());
     Some(Rect { c: centre, w, d, theta })
 }
+
+/// Most raster cells across a region; a larger region gets a coarser raster (the winner is
+/// then grown to the exact boundary by up to one cell), so a huge plot cannot stall the search.
+pub const MAX_CELLS_ACROSS: f64 = 400.0;
 
 /// Grow each side of `r` outward as far as it still fits (up to `step` and `max_side`).
 fn grow(mut r: Rect, region: &Multi, step: f64, max_side: f64) -> Rect {
@@ -283,16 +310,28 @@ pub fn best_rect(region: &Multi, angles: &[f64], cell: f64, lim: RectLimits, pre
     if region.is_empty() {
         return None;
     }
+    let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for p in region.iter().flatten().flatten() {
+        lo = [lo[0].min(p[0]), lo[1].min(p[1])];
+        hi = [hi[0].max(p[0]), hi[1].max(p[1])];
+    }
+    let cell = cell.max(len(sub(hi, lo)) / MAX_CELLS_ACROSS);
+    let full = lim.max_side * lim.max_side - 1e-9;
     let mut best: Option<Rect> = None;
     let mut preferred: Option<Rect> = None;
     let quarter = std::f64::consts::FRAC_PI_2;
+    let is_preferred = |th: f64| prefer.is_some_and(|p| (p.rem_euclid(quarter) - th).abs() < 1e-9);
     for &th in angles {
         let Some(r) = max_rect_at(region, th, cell, lim) else { continue };
-        if prefer.is_some_and(|p| (p.rem_euclid(quarter) - th).abs() < 1e-9) {
+        if is_preferred(th) {
             preferred = Some(r);
         }
         if best.as_ref().is_none_or(|b| r.area() > b.area() + 1e-9) {
             best = Some(r);
+        }
+        // a full max_side square at the preferred angle cannot be beaten by 3%
+        if preferred.is_some_and(|p| p.area() >= full) || (prefer.is_none() && best.is_some_and(|b| b.area() >= full)) {
+            break;
         }
     }
     let mut r = match (best, preferred) {

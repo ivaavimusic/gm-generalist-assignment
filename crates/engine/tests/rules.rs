@@ -155,7 +155,7 @@ fn thin_neck_splits_into_pieces() {
         [80.0, 30.0], [50.0, 30.0], [50.0, 17.0], [30.0, 17.0], [30.0, 30.0], [0.0, 30.0],
     ];
     let plot = validate_plot(&d, None).unwrap();
-    let fp = setback(&plot.ring, &vec![3.0; 12], &[]);
+    let fp = setback(&plot.ring, &[3.0; 12], &[]);
     assert_eq!(fp.len(), 2, "neck narrower than 2 x 3 m must split the footprint");
 }
 

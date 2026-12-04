@@ -43,6 +43,11 @@ fn site_strategy() -> impl Strategy<Value = (Vec<Pt>, Vec<Edge>)> {
     })
 }
 
+/// `p` moved off every step line it sits on (to the side where those limits are off).
+fn off_all(env: &Envelope, p: Pt) -> Pt {
+    env.domain_lines().iter().filter(|b| (dot(b.n, p) - b.c).abs() < 1e-3).fold(p, |q, b| [q[0] - 2e-3 * b.n[0], q[1] - 2e-3 * b.n[1]])
+}
+
 /// Height limit at `p`, taking the high side where `p` sits on a step line (H-04): the limit
 /// jumps there, and overlay rounding can put a boundary vertex a hair onto the low side.
 fn limit_hi(env: &Envelope, p: Pt) -> f64 {
@@ -50,6 +55,8 @@ fn limit_hi(env: &Envelope, p: Pt) -> f64 {
         .iter()
         .filter(|b| (dot(b.n, p) - b.c).abs() < 1e-3)
         .fold(env.height_at(p), |h, b| h.max(env.height_with(p, [p[0] - 2e-3 * b.n[0], p[1] - 2e-3 * b.n[1]])))
+        // where two step lines cross, the high side is off both of them
+        .max(env.height_with(p, off_all(env, p)))
 }
 
 proptest! {
@@ -67,8 +74,8 @@ proptest! {
         let pm: Multi = vec![vec![p.ring.clone()]];
         prop_assert!(multi_area(&difference(&reg, &pm)) < 1e-4);
         let n = p.ring.len();
-        for s in &reg { for r in s { for q in r { for i in 0..n {
-            prop_assert!(seg_dist(*q, p.ring[i], p.ring[(i + 1) % n]) >= d[i] - 1e-4, "vertex {:?} edge {}", q, i);
+        for s in &reg { for r in s { for q in r { for (i, di) in d.iter().enumerate() {
+            prop_assert!(seg_dist(*q, p.ring[i], p.ring[(i + 1) % n]) >= di - 1e-4, "vertex {:?} edge {}", q, i);
         } } } }
         for gx in 0..45 { for gy in 0..45 {
             let q = [5.0 + gx as f64 * 2.0, 5.0 + gy as f64 * 2.0];
