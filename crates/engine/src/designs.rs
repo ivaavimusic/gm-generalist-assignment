@@ -316,22 +316,22 @@ fn gfa_of(floors: &[Floor]) -> f64 {
     floors.iter().map(|f| f.area).sum()
 }
 
-/// Area seen from above (union of all floor plates).
+/// Area seen from above. Floors are nested by construction (each plate sits inside the one
+/// below), so this is the ground floor; any part of an upper floor outside it is added on top
+/// (an upper bound, so the open space is never overstated).
 fn coverage(floors: &[Floor]) -> f64 {
-    let mut uniq: Vec<&Multi> = vec![];
-    for f in floors {
-        if !uniq.iter().any(|u| **u == f.outline) {
-            uniq.push(&f.outline);
+    let Some(first) = floors.first() else { return 0.0 };
+    let ground = &first.outline;
+    let mut area = multi_area(ground);
+    let mut last: Option<&Multi> = None;
+    for f in &floors[1..] {
+        if last.is_some_and(|l| *l == f.outline) {
+            continue;
         }
+        last = Some(&f.outline);
+        area += multi_area(&difference(&f.outline, ground));
     }
-    match uniq.len() {
-        0 => 0.0,
-        1 => multi_area(uniq[0]),
-        _ => {
-            let all: Multi = uniq.iter().flat_map(|m| m.iter().cloned()).collect();
-            multi_area(&union(&all, &vec![]))
-        }
-    }
+    area
 }
 
 struct Candidate {
