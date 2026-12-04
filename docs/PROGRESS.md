@@ -15,10 +15,10 @@ Clock: started 2026-12-04 16:04 IST, deadline 2026-12-06 16:04 IST. Submit by 15
 | 2 | wasm build + Web Worker bridge in Next.js, live on Cloudflare | done (138 KB gz, live at /engine-check) |
 | 3 | Map: top-down MapLibre with BMA buildings in 3D, faded edges | done, live |
 | 4 | Drawing: pen, presets, vertex edit, validation warnings | done, live (left rail, Figma-like frame: scale, rotate, corner edit, exact size, delete) |
-| 5 | Road detection from BMA roads, road popover with rules, entry dialog for corner plots | detection and zone lookup done (crates/site); browser wiring, road popover, entry choice in progress (agent, feat/roads) |
+| 5 | Road detection from BMA roads, road popover with rules, entry dialog for corner plots | done, live (roads and zone in the browser, road popover with editable width, entry choice, zone chip, warnings) |
 | 6 | Rules panel with numbers and sources | done, live (right panel, per class, short notes and sources) |
 | 7 | Envelope in 3D with rule toggles | 3D allowed space live for the chosen class; rule toggles todo |
-| 8 | Designs A, B, C + checklists + design carousel | engine designs merged (A, B, C, checklists); carousel and 3D massing in progress (agent, feat/carousel) |
+| 8 | Designs A, B, C + checklists + design carousel | done, live (A, B, C carousel, placed design in 3D with floor lines, checklist, units and parking) |
 | 9 | Building type carousel (condo, then one more) | todo |
 | 10 | Trust: indicative note, estimated tags, zone-boundary warning, attribution | todo |
 | 11 | Level 2 detail on designs | todo |
