@@ -87,11 +87,11 @@
   --sidebar-border: #ebebeb;
   --sidebar-ring: #8a8a8a;
   --line: #f1f1f1;
-  --hatch: #ececec;
   --seam: 6px;
   --pad: clamp(20px, 4.4vw, 64px);
-  --gutter: clamp(0px, 1.4vw, 28px);
-  --frame: min(1760px, calc(100% - 2 * var(--gutter)));
+  /* full bleed: the page runs to the screen edges, no side gutter */
+  --gutter: 0px;
+  --frame: 100%;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -128,7 +128,6 @@
   --sidebar-border: #222222;
   --sidebar-ring: #7d7d7d;
   --line: #1b1b1b;
-  --hatch: #191919;
 }
 
 @layer base {
@@ -139,20 +138,18 @@
     font-size: 16px;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
-    background-image: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 9px);
-    background-attachment: fixed;
   }
   ::selection { background: var(--foreground); color: var(--background); }
 }
 
-/* frame and panels: a centred grey column holding white rounded panels */
+/* frame and panels: full-width column; panels meet the screen edges, a thin seam only between panels */
 @layer components {
   .frame {
     width: var(--frame); margin: 0 auto; min-height: 100svh;
-    background: var(--line); padding: var(--seam);
+    background: var(--line); padding: 0;
     display: flex; flex-direction: column; gap: var(--seam);
   }
-  .panel { background: var(--background); border-radius: var(--radius); padding: var(--pad); }
+  .panel { background: var(--background); border-radius: 0; padding: var(--pad); }
   .mono { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.02em; text-transform: uppercase; font-weight: 450; }
   .serif { font-family: var(--font-serif); letter-spacing: -0.01em; }
 }
