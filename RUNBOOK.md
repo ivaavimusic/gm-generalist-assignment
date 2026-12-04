@@ -33,3 +33,7 @@ Rules: start only in a fresh Claude Code session you can export. Never call star
 - [ ] doc is viewable by anyone
 - [ ] resume link works signed out
 - [ ] transcripts exported
+
+## Engine (Rust to wasm)
+- Rebuild after any change in `crates/engine`: `cd web && npm run engine:build` (writes `web/public/engine/`, committed so a web deploy needs no Rust toolchain)
+- Live check page: https://gm-web.ivaavimusicproductions.workers.dev/engine-check

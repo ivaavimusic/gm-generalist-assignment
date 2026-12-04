@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/hybrid-crypto", "crates/api", "crates/engine"]
+members = ["crates/hybrid-crypto", "crates/api", "crates/engine", "crates/engine-wasm"]
 
 [profile.release]
 opt-level = "s"
