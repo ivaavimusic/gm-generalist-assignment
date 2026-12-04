@@ -141,6 +141,11 @@
 }
 
 @layer base {
+  /* hand cursor on everything clickable (Tailwind resets buttons to the arrow) */
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], summary, select,
+  label[for], [role="tab"]:not([aria-disabled="true"]), [role="switch"], [role="checkbox"], [role="radio"],
+  [role="option"], [role="menuitem"], .maplibregl-ctrl button, .maplibregl-ctrl-attrib-button { cursor: pointer; }
+  button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
   * { @apply border-border outline-ring/50; }
   html { @apply font-sans; -webkit-text-size-adjust: 100%; }
   body {
