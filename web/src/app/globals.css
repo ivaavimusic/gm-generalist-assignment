@@ -377,16 +377,13 @@
 .plot-transform[data-live="rotate"] .plot-scale-handle { opacity: 0; }
 .plot-label { transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-/* floating panels on the right, beside the map buttons (rules, designs). Phones: along the bottom. */
+/* floating panels on the right, beside the map buttons (rules, designs). Phones: a bottom sheet (see the phones section at the end). */
 .map-overlay {
   position: absolute; z-index: 2; right: 56px; top: 12px; width: 360px;
   max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }
 .map-overlay > * { pointer-events: auto; flex-shrink: 0; }
-@media (max-width: 639px) {
-  .map-overlay { left: 12px; right: 12px; top: auto; bottom: 40px; width: auto; max-height: 45%; }
-}
 
 /* designs: compact cards in a carousel under the rules, the picked one outlined in ink */
 .design-card {
@@ -419,8 +416,6 @@
 .design-card-status { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); }
 .designs-panel[data-busy] .design-card { opacity: 0.55; }
 .designs-busy { color: var(--muted-foreground); }
-/* phones: the overlay is a short bottom area, so the designs (the result) come before the long rules list */
-@media (max-width: 639px) { .map-overlay > .designs-panel { order: -1; } }
 .design-checklist-trigger { width: 100%; justify-content: flex-start; gap: 8px; padding-inline: 0; }
 .design-checklist-trigger:hover { background: transparent; }
 .design-checklist-count { margin-left: auto; color: var(--muted-foreground); font-variant-numeric: tabular-nums; font-weight: 400; }
@@ -477,3 +472,60 @@
 .map-status[data-tone="warn"] { color: var(--foreground); }
 /* a pressed toggle reads clearly in the minimal greys (every toggle, not one component) */
 [data-slot="toggle-group-item"][aria-pressed="true"], [data-slot="toggle"][aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
+
+/* phones (up to 639px wide, PHONE_QUERY in lib/use-media.ts): the map gets the screen.
+ Tools are a row at the top, the panels a bottom sheet (folded bars that open one at a time, up to about 70% of the
+ map, scrolling inside), and the status line, attribution and plot bar sit above the sheet. The sheet's height from
+ the map bottom is --sheet-h, set by components/draw/plot-workspace.tsx. Every tap target is at least 40px. */
+@media (max-width: 639px) {
+  .tool-rail, .tool-rail:hover, .tool-rail:has(:focus-visible) {
+    top: 8px; left: 8px; right: 8px; transform: none; width: auto;
+    flex-direction: row; justify-content: space-between; gap: 0; padding: 4px;
+    overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain;
+  }
+  .tool-rail::-webkit-scrollbar { display: none; }
+  .tool-rail .rail-tool { width: 40px; height: 40px; flex-shrink: 0; justify-content: center; padding: 0; }
+  .tool-rail .rail-label { display: none; }
+  .tool-rail .rail-sep { width: 1px; height: auto; margin: 8px 0; }
+
+  /* map buttons under the tool row; pinch zooms, so only the compass stays beside the 3D or top switch */
+  .map-stage .maplibregl-ctrl-top-right { top: 52px; }
+  .map-stage .maplibregl-ctrl-group .maplibregl-ctrl-zoom-in,
+  .map-stage .maplibregl-ctrl-group .maplibregl-ctrl-zoom-out { display: none; }
+  .map-stage .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+  .map-view-toggle { top: 110px; }
+  .map-view-toggle [data-slot="button"] { width: 40px; height: 40px; }
+  .map-stage .maplibregl-ctrl-bottom-right { bottom: var(--sheet-h, 0px); }
+
+  /* the terms note goes to the top left, under the tool row */
+  .map-foot { top: 60px; bottom: auto; left: 8px; }
+
+  /* the status line is the sheet's first row (components/draw/plot-workspace.tsx puts it there) */
+  .map-overlay > .map-status {
+    position: static; transform: none; order: -2; align-self: center; max-width: 100%;
+    border-radius: calc(var(--radius) * 0.8);
+  }
+  /* while a panel is open the sheet has the screen's attention: the plot bar and zone chip step aside (handles stay) */
+  .map-panel:has(.map-overlay > .floating-panel[data-open]) :is(.plot-actions, .site-bar) { display: none; }
+
+  /* bottom sheet: the folded bars stacked at the bottom; the open one takes the room and scrolls inside */
+  .map-overlay {
+    left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 70%;
+    overflow: hidden; gap: 6px;
+  }
+  .map-overlay > .designs-panel { order: -1; } /* the result before the long rules list */
+  .map-overlay > .floating-panel[data-open] { flex-shrink: 1; min-height: 0; }
+  .map-overlay > .floating-panel[data-open] > [data-slot="collapsible-content"] {
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  }
+  .floating-panel > [data-slot="collapsible-trigger"] { min-height: 40px; touch-action: none; }
+  .floating-panel { box-shadow: 0 -8px 24px -16px rgb(0 0 0 / 0.3); }
+
+  /* plot bar: icons only, finger sized */
+  .plot-actions [data-slot="button"] { min-width: 40px; height: 40px; }
+  .plot-actions .plot-action-label { display: none; }
+  /* road labels keep their size; an unseen margin makes the tap area 40px tall */
+  .site-road-label::after { content: ""; position: absolute; inset: -8px -4px; }
+  .site-entry [data-slot="toggle-group-item"] { min-height: 40px; }
+  .site-bar[data-above] { transform: translate(-50%, -100%); }
+}

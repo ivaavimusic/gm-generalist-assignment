@@ -41,8 +41,9 @@ function Field({ id, label, value, unit, onCommit }: { id: string; label: string
   );
 }
 
-/** Small bar that floats below the selected plot: undo and redo, rotate, exact width, depth and angle, and delete (the picked corner, or the plot). */
-export function PlotActions({ d, g }: { d: ReturnType<typeof usePlotDrawing>; g: ReturnType<typeof useTransformGestures> }) {
+/** Small bar that floats below the selected plot: undo and redo, rotate, exact width, depth and angle, and delete (the picked corner, or the plot).
+ * `inset` is the room taken at the bottom of the map by the phone bottom sheet, which the bar stays above. */
+export function PlotActions({ d, g, inset = 0 }: { d: ReturnType<typeof usePlotDrawing>; g: ReturnType<typeof useTransformGestures>; inset?: number }) {
   const { map, ring, selected, angle, corner } = d;
   useMapTick(map);
 
@@ -56,7 +57,9 @@ export function PlotActions({ d, g }: { d: ReturnType<typeof usePlotDrawing>; g:
   const size = map.getContainer().getBoundingClientRect();
   const half = Math.min(270, size.width / 2);
   const left = Math.min(Math.max(centre.x, half), size.width - half);
-  const top = Math.min(Math.max(...tips.map((p) => p.y)), size.height - 96);
+  const low = Math.min(Math.max(...tips.map((p) => p.y)), size.height - 96 - inset);
+  // phones: never under the tool row at the top either
+  const top = inset > 0 ? Math.max(low, 8) : low;
 
   const deg = shownAngle(angle);
   const turn = (by: number) => d.setOutline(rotateRing(ring, by, box.centre), angle - (by * Math.PI) / 180);
@@ -98,14 +101,14 @@ export function PlotActions({ d, g }: { d: ReturnType<typeof usePlotDrawing>; g:
         <div className="plot-actions-sep" />
       </div>
       {corner !== null ? (
-        <Button variant="ghost" size="sm" disabled={!canDeleteCorner} title={canDeleteCorner ? undefined : "A plot needs at least three corners"} onClick={() => d.deleteCorner(corner)}>
+        <Button variant="ghost" size="sm" aria-label="Delete corner" disabled={!canDeleteCorner} title={canDeleteCorner ? undefined : "A plot needs at least three corners"} onClick={() => d.deleteCorner(corner)}>
           <Trash2Icon />
-          Delete corner
+          <span className="plot-action-label">Delete corner</span>
         </Button>
       ) : (
-        <Button variant="ghost" size="sm" onClick={d.clear}>
+        <Button variant="ghost" size="sm" aria-label="Delete plot" onClick={d.clear}>
           <Trash2Icon />
-          Delete plot
+          <span className="plot-action-label">Delete plot</span>
         </Button>
       )}
     </div>
