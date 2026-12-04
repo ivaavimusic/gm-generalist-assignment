@@ -213,6 +213,22 @@ The plot's roads and zone are found from the BMA data on every change and fill t
 - Road labels use the Thai official name; no English names in the BMA data.
 - No zone picker in the UI yet (`setZone` exists).
 
+## 11. Rule toggles (`analyse_with`, `web/src/components/rules/rule-toggles.tsx`)
+
+PRD R3 and R7: switch a rule off and the 3D allowed space recomputes live without it, so the user sees what that rule takes away.
+
+- **Engine.** `analyse_with(input, bounds, &RuleSet)`; `analyse` is `analyse_with` with `RuleSet::default()` (every rule on). Rules (`EnvelopeRule`, JSON snake_case): `road_setback` (S-02 to S-04, S-09, S-10 on road edges, set to 0), `neighbour_setback` (S-06, S-07, S-10, set to 0), `corner_cut` (S-05 chamfer), `road_plane` (H-02 to H-04 planes), `height_cap` (9 m, under 23 m). Validation, high-rise access, floor area and open space caps do not change. When no height rule is left (High with `road_plane` off, or Low and Mid with both height rules off) the space gets one flat `no_limit` limit at 1.5 times the full-rules top, at least 20 m above it (`OPEN_SKY_RATIO`, `OPEN_SKY_MIN`), so it can be drawn. `full_top(env)` is the top of the mesh (high side of an H-04 step).
+- **Bridge.** Optional `disabled_rules: EnvelopeRule[]` on `live_json` and `analyse_json` input, default none. `designs_json` clears it, and the `input` that `live_json` returns never carries it, so designs and checklists always follow every rule.
+- **Web.** `ViewProvider` (`rules/view-context.tsx`) holds `off` and `setRule`, and runs a second latest-wins `live` call with `disabled_rules` while any rule is off (`explore`). The main live analysis, rules rows, designs and checklists stay on the full rules. `PlotEnvelope` draws the full allowed space as before plus `explore` in the accent colour, so the part a rule takes away shows as a blue shell around it. `RuleToggles` under the rules list: one shadcn `Switch` per rule that shapes this plot and class (road height limit and road setback with a road, size class height for Low and Mid, neighbour setback with a neighbour edge, corner cut with two road edges meeting), a line with the height and ground area without them, and "Designs always follow every rule". Switches reset when the plot is deleted (ring goes to null). Layout in `globals.css` (`.rule-toggles`).
+
+**Tests.** `crates/engine/tests/toggles.rs`: property test (120 cases by default, `PROPTEST_CASES` overrides) that every rule on equals `analyse` byte for byte in JSON, and that each rule off alone and all off together contain the full space (footprint, six slices, height at every footprint vertex, mesh top), with the same caps and access and a finite drawn top; unit tests that each rule changes what it should, that the corner cut fills the corner, and that the rule names parse. `engine-wasm` `disabled_rules_change_only_the_allowed_space`: an empty list gives the same `live_json` reply, the returned `input` is unchanged and has no toggles, and `designs_json` gives the same designs with every rule listed. Also checked once: `analyse` output (JSON, meshes, max height) for 300 random sites is byte for byte the same as on `origin/main` before the change.
+
+**Checked in the browser** (dev server, Chromium, 40 x 30 m rectangle on Ekkamai 19.5 m, High-rise and Under 23 m tabs): road height limit off shows the space going straight up, cut off at 160.5 m (full rules 107 m); road setback off widens it to the road edge (612 against 504 m² of ground); neighbour setback off widens it on three sides (1,020 m², up to 119 m); size class height off on Under 23 m lifts the 22.99 m box to the road plane (up to 113 m). Each switch back on restores the view (screenshots differ only in a map label). Designs A to C (60, 63, 93 m, 11 of 11 checks) are the same with rules off. Deleting the plot turns every switch back on.
+
+**Known limits.**
+- Corner cut shows whenever two road edges meet; the engine also needs both roads 3 m wide and the corner under 135 degrees, so on some corners the switch changes nothing.
+- `Envelope::max_height` can report the low side of an H-04 step when overlay rounding puts the top vertex on the step line (seen with a road setback off on a narrow-road corner). Unchanged here because designs use it; the toggle tests and the no-limit ceiling use `full_top` instead.
+
 ## Audits
 
 | Date | Scope | Auditor | Result |

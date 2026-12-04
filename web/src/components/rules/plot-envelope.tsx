@@ -2,10 +2,10 @@
 
 import type maplibregl from "maplibre-gl";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useLiveAnalysisContext, usePlot } from "@/components/draw";
 import { LAYER, useMap } from "@/components/map";
-import { EnvelopeLayer, type EnvelopeLayerProps } from "@/components/scene";
+import { EnvelopeLayer, useScenePalette, type EnvelopeLayerProps, type MeshStyle } from "@/components/scene";
 import type { LonLat } from "@/lib/engine";
 import { defaultClass } from "./rules-data";
 
@@ -30,10 +30,18 @@ import { useView } from "./view-context";
 
 const REPLACED = "gm-replaced-buildings";
 
+/** The allowed space without the switched-off rules: the part those rules take away shows in the accent colour around the real one. */
+const WITHOUT: Partial<MeshStyle> = { roofOpacity: 0.1, wallOpacity: 0.06, edgeOpacity: 0.9, contrast: 0.2, order: 1 };
+
 /** The allowed space for the class picked in the rules panel, in 3D on the map. `style` (optional) changes its look, e.g. faint behind a design. */
 export function PlotEnvelope({ style }: { style?: EnvelopeLayerProps["style"] } = {}) {
   const { result } = useLiveAnalysisContext();
-  const { heightClass } = useView();
+  const { heightClass, explore } = useView();
+  const palette = useScenePalette();
+  const without = useMemo(() => {
+    const st = { ...WITHOUT, color: palette.accent, edgeColor: palette.accent };
+    return { low: st, mid: st, high: st };
+  }, [palette.accent]);
   const map = useMap();
   const { ring } = usePlot();
 
@@ -71,5 +79,10 @@ export function PlotEnvelope({ style }: { style?: EnvelopeLayerProps["style"] } 
   const available = analysis?.envelopes.map((e) => e.class) ?? [];
   const cls = analysis ? (heightClass && available.includes(heightClass) ? heightClass : defaultClass(analysis)) : null;
   // the drawing tool already draws the outline
-  return <EnvelopeLayer analysis={analysis} visibleClass={cls} showPlot={false} style={style} />;
+  return (
+    <>
+      <EnvelopeLayer analysis={analysis} visibleClass={cls} showPlot={false} style={style} />
+      <EnvelopeLayer analysis={explore} visibleClass={explore ? cls : null} showPlot={false} style={without} />
+    </>
+  );
 }

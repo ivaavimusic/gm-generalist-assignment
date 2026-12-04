@@ -9,6 +9,8 @@ export type Multi = Pt[][][];
 export type Edge = { kind: "neighbour" } | { kind: "road"; road: number; width: number; frontage?: number };
 export type Zone = { code: string; far: number; osr: number };
 export type HeightClass = "low" | "mid" | "high";
+/** A rule that shapes the allowed space and can be switched off to see what it takes away (exploring only). */
+export type EnvelopeRule = "road_setback" | "neighbour_setback" | "corner_cut" | "road_plane" | "height_cap";
 
 export type SiteInput = { plot: LonLat[]; edges: Edge[]; zone: Zone; bounds?: LonLat[] };
 
@@ -31,7 +33,8 @@ export type Limit = {
   floor: number | null;
   /** the limit applies only where n . p > c (narrow road beyond 60 m from the wider road) */
   beyond: { n: Pt; c: number } | null;
-  source: { kind: "road"; road: number; width: number } | { kind: "class_cap" };
+  /** `no_limit`: every height rule switched off (exploring); the space is drawn cut off here */
+  source: { kind: "road"; road: number; width: number } | { kind: "class_cap" } | { kind: "no_limit" };
 };
 
 export type Mesh = { positions: number[]; indices: number[]; top_indices: number };
@@ -345,6 +348,8 @@ export type LiveInput = {
   /** input edge the user picked as the entry */
   entry: number | null;
   bounds?: LonLat[];
+  /** rules left out of the allowed space, for exploring only (default none); `input` in the reply never carries it, so designs follow every rule */
+  disabled_rules?: EnvelopeRule[];
 };
 
 export type LiveResult =
