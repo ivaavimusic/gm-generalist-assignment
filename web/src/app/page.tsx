@@ -1,6 +1,6 @@
 import { AnalysisProvider, PlotProvider, PlotWorkspace } from "@/components/draw";
 import { BaseMap, MapProvider, ViewToggle } from "@/components/map";
-import { RulesPanel, ViewProvider } from "@/components/rules";
+import { PlotEnvelope, RulesPanel, ViewProvider } from "@/components/rules";
 
 export default function Home() {
   return (
@@ -13,6 +13,7 @@ export default function Home() {
               <ViewProvider>
                 <BaseMap />
                 <ViewToggle />
+                <PlotEnvelope />
                 <PlotWorkspace>
                   <RulesPanel />
                 </PlotWorkspace>
