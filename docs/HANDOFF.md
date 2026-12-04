@@ -1,6 +1,6 @@
 # Handoff · start of the build sessions
 
-Written 2026-12-04 at the end of the research and planning session. Read this first, then `docs/PRD.md`, `docs/TECHNICAL_FRAMEWORK.md`, `docs/PROGRESS.md`.
+Written 2026-12-04 at the end of the research and planning session. Read this first, then `docs/PRD.md`, `docs/TECHNICAL_FRAMEWORK.md`, `docs/PROGRESS.md`, `docs/IMPLEMENTATION.md` (what is built and how).
 
 ## Situation
 - 48-hour assignment for General Machines. Clock started 2026-12-04 16:04 IST, **deadline 2026-12-06 16:04 IST (10:34 UTC)**. Aim to submit by 15:00 IST on the 6th.

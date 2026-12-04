@@ -1,0 +1,51 @@
+# Implementation notes
+
+What is built, where the code is, how it works, how it is tested, and what it does not do yet.
+Updated with every build-order item in `PROGRESS.md`. Plain-language "why" for each judgement call is in `DECISIONS.md`. Independent audits are in `docs/audits/`.
+
+## 1. Engine (`crates/engine`, Rust)
+
+Pure functions, no I/O. Input is a plot in local metres plus what lies beyond each edge (neighbour or a road with an id and a width) and the zone (FAR, OSR). Output is, for each building height class, the setbacks, the buildable footprint, the 3D height limit and the floor area and open space caps.
+
+| Module | Job |
+|---|---|
+| `frame.rs` | Longitude and latitude to local metres around the plot (WGS84 tangent plane, under 1 mm error at plot scale) |
+| `validate.rs` | Plot checks: 3 to 24 corners, finite, no edge under 5 cm, no self-intersection (including touching and fold-backs), area at least 100 m², optional demo-area bounds. Reorients to counter-clockwise and keeps `edge_src` so per-edge inputs follow |
+| `rules.rs` | Every rule value with its research id. Height classes Low (up to 9 m), Mid (under 23 m), High (23 m or more, or 10,000 m² or more) |
+| `setback.rs` | Per-edge setback region: plot minus a strip along each edge and discs at each corner (method from the spike), minus 4 m corner chamfers where two roads meet under 135 degrees |
+| `envelope.rs` | Height limit = lowest of the road planes (2 x distance to the far side of the road, floored at 2 x road width) and the class cap. `slice(z)` gives the exact floor plate allowed at height z. `cells()` splits the footprint into pieces with one planar roof each |
+| `caps.rs` | Max floor area = FAR x plot area (FAR at most 10 for high-rise). Open space needed = the larger of OSR x floor area and 30% of the plot. Half of it permeable |
+| `mesh.rs` | Exact triangle mesh of the allowed space: planar roof per cell, walls split wherever the governing limit changes |
+| `lib.rs` | `analyse(site, bounds)`: runs the pipeline, picks road planes (wider road at corners and within 60 m), checks high-rise access (12 m frontage on a road of 10 m or more), returns warnings |
+
+Rules in force: road setbacks S-02 to S-04 plus BMA 55 all-round space, neighbour setbacks S-06, S-07, S-10, height plane H-02 to H-04, chamfer S-05, high-rise access T-03, high-rise FAR ceiling T-05, open space O-01 and O-03, zoning FAR, OSR and permeable share.
+
+**Tests.** `cargo test -p engine --release`
+- `tests/rules.rs`, 26 tests: each rule worked by hand (setback tables, rectangle footprints, dumbbell split, chamfer area, single road plane, wider-road corner, far-apart roads, narrow soi and short frontage blocking high-rise, clockwise input mapping, caps, local frame scale, mesh roof area).
+- `tests/props.rs`, 2 property tests on random star-shaped (often concave) plots with random roads: the setback region is inside the plot, every corner of it respects every edge distance, every comfortably legal point is kept; envelope slices shrink with height, stay in the footprint and never exceed the height limit; mesh roof area equals footprint area and no vertex is above the limit. Run with `PROPTEST_CASES=5000` before a release (passes).
+- Speed: `cargo run -p engine --release --example timing`. 0.19 ms for a full analysis and three meshes of an L-shaped corner plot (budget 2 ms).
+
+**Known limits.**
+- The plot boundary is taken as the road edge; road width means distance to the far side.
+- One road id per road; edges with the same id share a width (the largest given).
+- Same-plot building spacing (S-11, S-12), parking, unit counts and the condo size gate in ย.7 are not in the engine yet (they belong to designs, item 8).
+
+## 2. Browser bridge (`crates/engine-wasm`, `web/public/engine`, `web/src/lib/engine.ts`)
+
+- `engine-wasm` exposes `analyse_json(input) -> output`, both JSON strings. Input takes the plot in longitude and latitude; the bridge picks the plot centre as origin and returns everything in metres plus the `frame` to convert back (`toLonLat` in `engine.ts`).
+- Build: `cd web && npm run engine:build` (runs `scripts/build_engine_wasm.sh`, wasm-bindgen 0.2.130, web target). Output in `web/public/engine/` is committed, so a web deploy needs no Rust toolchain. Size 138 KB gzipped (budget 300 KB).
+- `worker.js` is a module Web Worker served as a static asset (no bundler wasm setup). `engine.ts` gives typed results, `analyse()` returning a promise, and `createLiveAnalyser()`, which keeps only the newest input while a call is running so dragging never queues up stale work.
+- Errors come back as `{ ok: false, error: { code, ... } }` with the same codes as `PlotError`.
+- Live check page: `/engine-check` (sample 40 x 30 m plot on a 24 m road). The time shown there (about 5 to 10 ms) includes worker messaging, JSON in and out, and the first-call warm-up of the wasm. The engine itself is about 0.2 ms; JSON will be trimmed when the map sends updates on every pointer move.
+
+## 3. Web app shell (`web/`)
+
+- Next.js 16.4.5 on Cloudflare Workers through OpenNext. shadcn components only, looks set by tokens in `web/src/app/globals.css`.
+- Layout is full-bleed (founder decision, 2026-12-04): no side hatch pattern, no gutter, panels run to the screen edges.
+- Deploy: `cd web && npm run deploy`. It deletes `.next` and `.open-next` first, because a cached build once shipped old CSS.
+
+## Audits
+
+| Date | Scope | Auditor | Result |
+|---|---|---|---|
+| 2026-12-04 | Engine, wasm bridge, worker | Codex gpt-6-sol, medium | in progress, see `docs/audits/2026-12-04-engine-codex.md` |
