@@ -269,7 +269,7 @@ function EdgeDetails({ i, input, analysis }: { i: number; input: ResolvedInput; 
  * a popover per edge (click the label, or the edge on the map), the zone chip under the plot and,
  * for corner plots, which side the entry is on.
  */
-export function SiteOverlay({ d }: { d: Drawing }) {
+export function SiteOverlay({ d, inset = 0 }: { d: Drawing; inset?: number }) {
   const { map, ring, selected, angle } = d;
   const { result, input, site } = useLiveAnalysisContext();
   const { entry, setEntry } = usePlot();
@@ -315,12 +315,10 @@ export function SiteOverlay({ d }: { d: Drawing }) {
   // zone chip and entry choice: under the plot, below the action bar when that shows
   const actions = selected && d.mode === "edit";
   const box = boxOf(ring, angle);
-  const lowest = actions
-    ? Math.max(...[-1, 1].flatMap((i) => [-1, 1].map((j) => map.project(fromUV(box, [(i * box.w) / 2, (j * box.h) / 2])).y))) + 96
-    : Math.max(...pts.map((p) => p.y)) + 24;
+  const frameLow = Math.max(...[-1, 1].flatMap((i) => [-1, 1].map((j) => map.project(fromUV(box, [(i * box.w) / 2, (j * box.h) / 2])).y)));
+  const lowest = actions ? frameLow + 96 : Math.max(...pts.map((p) => p.y)) + 24;
   const half = Math.min(180, size.width / 2);
   const barLeft = Math.min(Math.max(cx, half), size.width - half);
-  const barTop = Math.min(lowest, size.height - 132);
 
   const zone = zoneCodeEn(site?.ok && site.site.zone && live.zone_detected ? site.site.zone.subzone : live.zone.code);
   // one choice per road: its longest edge
@@ -334,6 +332,19 @@ export function SiteOverlay({ d }: { d: Drawing }) {
     const name = `${roadLabel(live, i)} ${fmtWidth(e.width)}`;
     if (!cur || len > cur.len) roadChoices.set(e.road, { edge: i, len, name });
   });
+  const showEntry = live.needs_entry_choice && roadChoices.size >= 2;
+  let barTop = Math.min(lowest, size.height - 132);
+  let above = false;
+  if (inset > 0) {
+    // phones: under the action bar (placed like in PlotActions) while it fits above the bottom sheet,
+    // otherwise just above that bar
+    const sheetTop = size.height - inset;
+    const actionsTop = actions ? Math.max(Math.min(frameLow, sheetTop - 96), 8) : 0;
+    const want = actions ? actionsTop + 100 : lowest;
+    const fits = want + (showEntry ? 76 : 28) <= sheetTop;
+    above = !fits && actions;
+    barTop = fits ? want : actions ? actionsTop + 40 : sheetTop - (showEntry ? 76 : 28);
+  }
   const entryEdge = live.entry_edge;
   const entryRoad = entryEdge !== null ? live.edges[entryEdge] : null;
   const entryValue = entryRoad?.kind === "road" ? String(roadChoices.get(entryRoad.road)?.edge ?? entryEdge) : null;
@@ -366,11 +377,11 @@ export function SiteOverlay({ d }: { d: Drawing }) {
         </Popover>
       ))}
 
-      <div className="site-bar" style={{ left: barLeft, top: barTop }}>
+      <div className="site-bar" data-above={above || undefined} style={{ left: barLeft, top: barTop }}>
         <Badge variant="secondary" className="mono">
           {zone} · FAR {live.zone.far}
         </Badge>
-        {live.needs_entry_choice && roadChoices.size >= 2 && (
+        {showEntry && (
           <div className="site-entry" role="group" aria-label="Entry side">
             <span className="site-note">Entry on</span>
             <ToggleGroup

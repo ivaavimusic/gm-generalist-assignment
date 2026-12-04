@@ -129,7 +129,7 @@ export function DesignsPanel() {
       onOpenChange={setOpen}
       render={<Card size="sm" className="designs-panel floating-panel" data-busy={busy || undefined} />}
     >
-      <PanelHeader open={open} label="designs">
+      <PanelHeader open={open} label="designs" onOpenChange={setOpen}>
         <CardTitle>
           <span className="mono">Designs</span>
         </CardTitle>

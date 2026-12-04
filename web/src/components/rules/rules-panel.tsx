@@ -25,7 +25,7 @@ export function RulesPanel() {
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} render={<Card size="sm" className="floating-panel" />}>
-      <PanelHeader open={open} label="rules">
+      <PanelHeader open={open} label="rules" onOpenChange={setOpen}>
         <CardTitle>
           <span className="mono">Rules</span>
         </CardTitle>
