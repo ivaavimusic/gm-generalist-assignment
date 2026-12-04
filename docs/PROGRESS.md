@@ -13,11 +13,11 @@ Clock: started 2026-12-04 16:04 IST, deadline 2026-12-06 16:04 IST. Submit by 15
 |---|---|---|
 | 1 | Engine crate: plot validation, per-edge setbacks, envelope, caps, with tests (port spike after re-running it) | done (28 tests, properties pass on 5,000 random plots, 0.19 ms per analysis) |
 | 2 | wasm build + Web Worker bridge in Next.js, live on Cloudflare | done (138 KB gz, live at /engine-check) |
-| 3 | Map: top-down MapLibre with BMA buildings in 3D, faded edges | in progress (agent, branch feat/map) |
-| 4 | Drawing: pen, presets, vertex edit, validation warnings | todo |
-| 5 | Road detection from BMA roads, road popover with rules, entry dialog for corner plots | detection and zone lookup in progress (agent, crates/site, branch feat/site); UI todo |
+| 3 | Map: top-down MapLibre with BMA buildings in 3D, faded edges | done, live |
+| 4 | Drawing: pen, presets, vertex edit, validation warnings | done, live |
+| 5 | Road detection from BMA roads, road popover with rules, entry dialog for corner plots | detection and zone lookup done (crates/site, 36 tests); wiring into the browser and UI next |
 | 6 | Rules panel with numbers and sources | todo |
-| 7 | Envelope in 3D with rule toggles | todo |
+| 7 | Envelope in 3D with rule toggles | in progress (agent, branch feat/scene) |
 | 8 | Designs A, B, C + checklists + design carousel | engine side in progress (agent, branch feat/designs); carousel todo |
 | 9 | Building type carousel (condo, then one more) | todo |
 | 10 | Trust: indicative note, estimated tags, zone-boundary warning, attribution | todo |
