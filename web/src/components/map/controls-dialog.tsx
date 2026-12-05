@@ -60,6 +60,7 @@ export function ControlsDialog() {
             { what: "Zoom", how: (<><Kbd>Scroll</Kbd> or pinch</>) },
             { what: "Touch", how: "Two fingers to tilt, turn and zoom" },
             { what: "North up, 3D or top view", how: "Compass and the buttons on the right" },
+            { what: "Shade zones by floor area", how: "Layers button on the right, again to hide" },
           ]}
         />
         <Section

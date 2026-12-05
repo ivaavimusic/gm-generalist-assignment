@@ -236,6 +236,20 @@
 .map-panel.map-flash::after { content: ""; position: absolute; inset: 0; z-index: 50; background: #fff; pointer-events: none; animation: map-flash 450ms ease-out forwards; }
 @keyframes map-flash { from { opacity: 0.7; } to { opacity: 0; } }
 
+/* Zone shading switch, under Share, and its legend at the bottom left */
+.map-zones { position: absolute; z-index: 2; top: 204px; right: 10px; }
+.map-zones [data-on] { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+.zone-legend { position: absolute; z-index: 2; left: 18px; bottom: 64px; min-width: 11rem; }
+.zone-legend-title { font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
+.zone-legend-row { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 8px; font-size: 0.8125rem; }
+.zone-legend-row .mono { font-size: 0.75rem; color: var(--muted-foreground); }
+.zone-legend-swatch { width: 14px; height: 14px; border-radius: 3px; background: var(--brand); }
+@media (max-width: 639px) {
+  .map-zones { top: 206px; }
+  .map-zones [data-slot="button"] { width: 40px; height: 40px; }
+  .zone-legend { left: 10px; top: 104px; bottom: auto; min-width: 0; }
+}
+
 /* 3D or top view switch, under the map's zoom and compass buttons */
 .map-view-toggle { position: absolute; z-index: 2; top: 116px; right: 10px; }
 

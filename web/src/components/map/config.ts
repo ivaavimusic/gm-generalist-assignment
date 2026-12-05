@@ -27,5 +27,6 @@ export const LAYER = {
   buildings: "bma-buildings",
   roads: "bma-roads",
   zones: "bma-zones",
+  zoneTint: "bma-zones-tint",
   zoneLabels: "bma-zones-label",
 } as const;
