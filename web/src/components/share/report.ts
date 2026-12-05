@@ -60,8 +60,9 @@ export async function buildReport(r: ReportData): Promise<Blob> {
       y = M;
     }
   };
-  const heading = (s: string) => {
-    room(16);
+  // a heading never sits alone at the foot of a page: keep room for it and the first rows under it
+  const heading = (s: string, keep = 16) => {
+    room(keep);
     y += 4;
     text(s.toUpperCase(), M, y, { size: 8, bold: true, color: MUTED });
     y += 5;
@@ -70,14 +71,14 @@ export async function buildReport(r: ReportData): Promise<Blob> {
   };
   const table = (rows: ReportRow[]) => {
     for (const row of rows) {
-      const noteH = row.note ? 3.6 : 0;
-      room(8 + noteH);
-      text(row.label, M, y + 1.4, { size: 9.5 });
-      if (row.note) text(row.note, M, y + 5.4, { size: 7.5, color: MUTED, maxW: CW * 0.5 });
+      room(14);
+      // each column may wrap; the row is as tall as its tallest column
+      let left = text(row.label, M, y + 1.4, { size: 9.5, maxW: CW * 0.5 });
+      if (row.note) left += 0.6 + text(row.note, M, y + 1.4 + left + 0.6, { size: 7.5, color: MUTED, maxW: CW * 0.5 });
       const val = row.estimated ? `${row.value}  (estimated)` : row.value;
-      text(val, M + CW * 0.52, y + 1.4, { size: 9.5, bold: true, maxW: CW * 0.3 });
-      if (row.source) text(row.source, W - M, y + 1.4, { size: 7.5, color: MUTED, align: "right", maxW: CW * 0.17 });
-      y += 7.5 + noteH;
+      const mid = text(val, M + CW * 0.52, y + 1.4, { size: 9.5, bold: true, maxW: CW * 0.28 });
+      const right = row.source ? text(row.source, W - M, y + 1.4, { size: 7.5, color: MUTED, align: "right", maxW: CW * 0.18 }) : 0;
+      y += Math.max(left, mid, right) + 3.6;
       rule(y);
     }
   };
@@ -128,21 +129,21 @@ export async function buildReport(r: ReportData): Promise<Blob> {
   table(r.rules);
 
   if (r.design) {
-    heading(`Design · ${r.design.title}`);
+    heading(`Design · ${r.design.title}`, 40);
     room(8);
     y += text(r.design.summary, M, y + 1, { size: 9, color: MUTED, maxW: CW }) + 2;
     table(r.design.rows);
 
-    heading("Checklist");
+    heading("Checklist", 30);
     for (const c of r.design.checks) {
-      room(9);
+      room(14);
       doc.setFillColor(...(c.pass ? BRAND : FAIL));
       doc.roundedRect(M, y + 1.2, 11, 4.4, 1, 1, "F");
       text(c.pass ? "PASS" : "FAIL", M + 5.5, y + 1.75, { size: 6.5, bold: true, color: [255, 255, 255], align: "center" });
-      text(c.label, M + 14, y + 1.4, { size: 9, maxW: CW * 0.45 });
-      text(`${c.value}, ${c.limit}`, M + CW * 0.6, y + 1.4, { size: 8.5, bold: true, maxW: CW * 0.24 });
-      text(c.source, W - M, y + 1.4, { size: 7.5, color: MUTED, align: "right", maxW: CW * 0.14 });
-      y += 8;
+      const hl = text(c.label, M + 14, y + 1.4, { size: 9, maxW: CW * 0.45 });
+      const hv = text(`${c.value}, ${c.limit}`, M + CW * 0.6, y + 1.4, { size: 8.5, bold: true, maxW: CW * 0.24 });
+      const hs = text(c.source, W - M, y + 1.4, { size: 7.5, color: MUTED, align: "right", maxW: CW * 0.14 });
+      y += Math.max(hl, hv, hs, 4.4) + 3.6;
       rule(y);
     }
   } else if (r.noDesign) {
