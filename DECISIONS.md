@@ -144,3 +144,6 @@ Format: **Call.** Why. Alternatives. Revisit if.
 - **Floor area for the zone's office limit is the gross floor area.** The plan counts "พื้นที่ประกอบการ" (business area); gross including parking is larger, so the limit bites earlier, the safe side.
 - **Podium designs say why when the podium takes the whole cap.** A 1,000 m² office limit leaves no floor area for a tower; the old message blamed the height limit.
 
+
+## 2026-12-05 General Machines mark on the site
+The founder asked for the General Machines mark top left and as the favicon. Recreated as SVG from a screenshot (no official file found offline). Green #224f2c on light, pale #cfe3d3 on dark, through the `--brand` token. Hidden on phones, where the tool row takes the top.
