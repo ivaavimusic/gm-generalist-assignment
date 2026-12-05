@@ -158,3 +158,4 @@ The founder asked for Rules and Designs to be open by default. They were open by
 
 ## 2026-12-05 Picking another size lets go of the selected design
 Each design is built for one size (Up to 9 m, Under 23 m, High-rise). Picking a different size in Rules while a design is selected now clears the selection, so the map never shows a tower inside a 9 m allowed space. Rebuilding the same design in the new size was the other option; it needs the engine to keep a design per size, which is more work than the deadline allows.
+Follow-up, same day: instead of only letting go, design cards built for another size than the one picked in Rules go inactive and say "Not for Up to 9 m, built as High-rise". Cards that do not fit are inactive too, so a card that places nothing can no longer be selected. Before a size is picked, every fitting design stays available.

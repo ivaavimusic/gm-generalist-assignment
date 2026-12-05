@@ -16,7 +16,7 @@ import { useView } from "./view-context";
 /** The rules that apply to the current plot, for one building size, each with its source. */
 export function RulesPanel() {
   const { result, input, site } = useLiveAnalysisContext();
-  const { heightClass, setHeightClass } = useView();
+  const { heightClass, pickSize } = useView();
   const { design, select } = useDesigns();
   const [open, setOpen] = usePanelOpen("rules");
   if (!result?.ok) return null;
@@ -43,7 +43,7 @@ export function RulesPanel() {
       </PanelHeader>
       <CollapsibleContent render={<CardContent className="flex flex-col gap-3" />}>
         <Tabs value={current} onValueChange={(v) => {
-            setHeightClass(v as HeightClass);
+            pickSize(v as HeightClass);
             // a design is built for one size: picking another lets go of it, so the map never shows a tower in a 9 m space
             if (design?.status === "fit" && design.class !== v) select(null);
           }}>

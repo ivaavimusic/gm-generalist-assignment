@@ -30,20 +30,36 @@ import {
 } from "./design-data";
 import { DesignFigure, figureBox, type FigureBox } from "./design-figure";
 import { useDesigns } from "./designs-context";
+import { CLASS_LABEL } from "@/components/rules/rules-data";
+import { useView } from "@/components/rules/view-context";
+import type { HeightClass } from "@/lib/engine";
 
 // sideways trackpad swipes scroll the cards (up and down still scrolls the panel)
 const WHEEL = [WheelGesturesPlugin()];
 
 type Fig = { plot: [number, number][]; box: FigureBox } | null;
 
-function DesignCard({ d, selected, onPick, fig }: { d: DesignResult; selected: boolean; onPick: () => void; fig: Fig }) {
+/** Why a card cannot be picked: it does not fit, or it is built for another size than the one picked in Rules. */
+function offSize(d: DesignResult, size: HeightClass | null) {
+  return d.status === "fit" && size !== null && d.class !== size;
+}
+
+function DesignCard({ d, selected, onPick, fig, size }: { d: DesignResult; selected: boolean; onPick: () => void; fig: Fig; size: HeightClass | null }) {
+  const other = offSize(d, size);
   return (
-    <button type="button" className="design-card" aria-pressed={selected} onClick={onPick}>
+    <button type="button" className="design-card" aria-pressed={selected} onClick={onPick} disabled={d.status === "unfit" || other}>
       <span className="design-card-name">
         <span className="mono">{STRATEGY_LETTER[d.strategy]}</span>
         {STRATEGY_NAME[d.strategy]}
       </span>
-      {d.status === "fit" ? (
+      {d.status === "fit" && other && size ? (
+        <>
+          <span className="design-card-status">Not for {CLASS_LABEL[size]}</span>
+          <span className="design-card-line">
+            Built as {CLASS_LABEL[d.class]}, {m(d.height)}. Pick that size in Rules to see it
+          </span>
+        </>
+      ) : d.status === "fit" ? (
         <>
           {fig && <DesignFigure d={d} plot={fig.plot} box={fig.box} />}
           <span className="design-card-line">
@@ -106,6 +122,12 @@ export function DesignsPanel() {
   const { ring, buildingType, setBuildingType } = usePlot();
   const { input: liveInput } = useLiveAnalysisContext();
   const { result, busy, failed, selected, select, design, forInput } = useDesigns();
+  const { sizePick } = useView();
+  // a picked design that stops fitting, or is for another size than the one picked, is let go
+  const stale = !!design && (design.status === "unfit" || offSize(design, sizePick));
+  useEffect(() => {
+    if (stale) select(null);
+  }, [stale, select]);
   // numbers, plot and type of the input the shown designs were made from (a newer one may be running)
   const input = useMemo(() => (forInput ? { plot: forInput.plot, zone: forInput.zone } : liveInput), [forInput, liveInput]);
   const far = input?.zone.far ?? 0;
@@ -185,14 +207,21 @@ export function DesignsPanel() {
             <CarouselContent className="-ml-2">
               {list.map((d) => (
                 <CarouselItem key={d.strategy} className="basis-[46%] pl-2">
-                  <DesignCard d={d} fig={fig} selected={selected === d.strategy} onPick={() => select(selected === d.strategy ? null : d.strategy)} />
+                  <DesignCard d={d} fig={fig} size={sizePick} selected={selected === d.strategy} onPick={() => select(selected === d.strategy ? null : d.strategy)} />
                 </CarouselItem>
               ))}
             </CarouselContent>
           </Carousel>
         )}
-        {list.length > 0 && !design && <p className="text-xs text-muted-foreground">Pick a design to place it on the plot</p>}
-        {design?.status === "unfit" && <p className="text-xs text-muted-foreground">This one does not fit, so nothing is placed on the plot</p>}
+        {list.length > 0 && !design && (
+          <p className="text-xs text-muted-foreground">
+            {list.some((d) => d.status === "fit" && !offSize(d, sizePick))
+              ? "Pick a design to place it on the plot"
+              : sizePick && list.some((d) => d.status === "fit")
+                ? `No design is built for ${CLASS_LABEL[sizePick]} here. Pick another size in Rules`
+                : "No design fits this plot"}
+          </p>
+        )}
         {design?.status === "fit" && (
           <>
             <dl className="rules-list">

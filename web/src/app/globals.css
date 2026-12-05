@@ -428,7 +428,8 @@ html[data-scrubbing], html[data-scrubbing] * { cursor: ew-resize !important; use
   transition: box-shadow 120ms, background-color 120ms, opacity 160ms;
   -webkit-tap-highlight-color: transparent;
 }
-.design-card:hover { background: var(--muted); }
+.design-card:hover:not(:disabled) { background: var(--muted); }
+.design-card:disabled { opacity: 0.5; cursor: not-allowed; }
 .design-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .design-card[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--foreground); }
 /* carousel edges fade where more cards are hidden */

@@ -13,6 +13,9 @@ import { createLiveSite, type Analysis, type EnvelopeRule, type HeightClass, typ
 type View = {
   heightClass: HeightClass | null;
   setHeightClass: (c: HeightClass | null) => void;
+  /** the size the user picked in Rules, null until they pick one; designs built for another size go inactive */
+  sizePick: HeightClass | null;
+  pickSize: (c: HeightClass) => void;
   /** rules switched off, empty when every rule is on */
   off: EnvelopeRule[];
   setRule: (rule: EnvelopeRule, on: boolean) => void;
@@ -25,6 +28,7 @@ const ViewContext = createContext<View | null>(null);
 export function ViewProvider({ children }: { children: ReactNode }) {
   // null = follow the largest class the plot allows
   const [heightClass, setHeightClass] = useState<HeightClass | null>(null);
+  const [sizePick, setSizePick] = useState<HeightClass | null>(null);
   const [off, setOff] = useState<EnvelopeRule[]>([]);
   const [explore, setExplore] = useState<Analysis | null>(null);
   const { ring, overrides, zoneOverride, entry, buildingType } = usePlot();
@@ -34,6 +38,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   if (lastRing !== ring) {
     setLastRing(ring);
     if (!ring && off.length) setOff([]);
+    if (!ring && sizePick) setSizePick(null);
   }
   // with every rule back on, drop the old result so it never flashes when a rule goes off again
   if (!off.length && explore) setExplore(null);
@@ -71,11 +76,16 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     () => ({
       heightClass,
       setHeightClass,
+      sizePick,
+      pickSize: (c) => {
+        setSizePick(c);
+        setHeightClass(c);
+      },
       off,
       setRule: (rule, on) => setOff((o) => (on ? o.filter((r) => r !== rule) : o.includes(rule) ? o : [...o, rule])),
       explore: ring && off.length ? explore : null,
     }),
-    [heightClass, off, explore, ring],
+    [heightClass, sizePick, off, explore, ring],
   );
   return <ViewContext.Provider value={value}>{children}</ViewContext.Provider>;
 }
