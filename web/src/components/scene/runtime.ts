@@ -353,6 +353,13 @@ export class MeshObject {
       const opaque = opacity >= 1;
       mat.transparent = !opaque;
       mat.depthWrite = opaque || solid;
+      // A design fills the allowed space exactly, so its faces lie on the space's faces, and the
+      // floor lines lie on its walls. Same depth flickers in stripes as the camera moves. Push the
+      // solid back a little and the translucent space further, so lines win over the solid and
+      // the solid over the space, every pixel, every frame.
+      mat.polygonOffset = true;
+      mat.polygonOffsetFactor = solid ? 1 : 2;
+      mat.polygonOffsetUnits = solid ? 2 : 4;
     };
     set(roof, s.color, s.roofOpacity);
     set(walls, s.color, s.wallOpacity);
