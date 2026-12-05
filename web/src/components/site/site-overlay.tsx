@@ -67,7 +67,7 @@ function roadLabel(input: ResolvedInput, i: number) {
   return shortRoadName(input.info[i]?.name) ?? `${sideOf(input.plot as LonLat[], i)} road`;
 }
 
-/** Thick line along road edges and an invisible wide line on every edge for clicks. */
+/** Thick accent line along road edges and an invisible wide line on every edge for clicks. */
 function useEdgeLayers(map: Drawing["map"], input: ResolvedInput | null, onEdge: (i: number) => void, enabled: boolean) {
   const palette = useScenePalette();
   const data = useMemo(() => edgeLines(input), [input]);
@@ -81,7 +81,8 @@ function useEdgeLayers(map: Drawing["map"], input: ResolvedInput | null, onEdge:
       source: SITE_LAYER.source,
       filter: ["==", ["get", "road"], 1],
       layout: { "line-cap": "butt" },
-      paint: { "line-width": 6, "line-opacity": 0.55 },
+      // road sides in the accent colour, so it is clear at a glance which sides face a road
+      paint: { "line-width": 6, "line-opacity": 0.9 },
     });
     // the edge under the pointer, so it reads as clickable
     map.addLayer({
@@ -108,7 +109,7 @@ function useEdgeLayers(map: Drawing["map"], input: ResolvedInput | null, onEdge:
   }, [map, data]);
 
   useEffect(() => {
-    if (map?.getLayer(SITE_LAYER.road)) map.setPaintProperty(SITE_LAYER.road, "line-color", palette.ink);
+    if (map?.getLayer(SITE_LAYER.road)) map.setPaintProperty(SITE_LAYER.road, "line-color", palette.accent);
     if (map?.getLayer(SITE_LAYER.hover)) map.setPaintProperty(SITE_LAYER.hover, "line-color", palette.ink);
   }, [map, palette]);
 
