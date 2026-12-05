@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SiteOverlay } from "@/components/site/site-overlay";
 import { PHONE_QUERY, useMedia } from "@/lib/use-media";
 import { PlotActions } from "./plot-actions";
+import { useSceneSelect } from "./use-scene-select";
 import { PlotStatus } from "./plot-status";
 import { ToolRail } from "./tool-rail";
 import { TransformOverlay } from "./transform-overlay";
@@ -46,6 +47,7 @@ export function PlotWorkspace({ children }: { children?: ReactNode }) {
   const d = usePlotDrawing();
   const g = useTransformGestures(d);
   usePlotShortcuts(d);
+  useSceneSelect(d);
   const [sheetRef, inset] = useSheetHeight();
   const phone = useMedia(PHONE_QUERY);
   return (

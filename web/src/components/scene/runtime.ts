@@ -140,6 +140,25 @@ class SceneHost {
     r.render(this.scene, this.camera);
   }
 
+  /** Whether the screen point (CSS pixels on the map canvas) falls on a shown fill: a ray from the
+   * camera through the point, against every visible mesh, using the last frame's camera. */
+  hit(px: number, py: number): boolean {
+    if (!this.origin) return false;
+    const c = this.map.getCanvas();
+    const w = c.clientWidth;
+    const h = c.clientHeight;
+    if (!w || !h) return false;
+    const x = (px / w) * 2 - 1;
+    const y = 1 - (py / h) * 2;
+    const near = new Vector4(x, y, -1, 1).applyMatrix4(this.mvpInv);
+    const far = new Vector4(x, y, 1, 1).applyMatrix4(this.mvpInv);
+    if (Math.abs(near.w) < 1e-12 || Math.abs(far.w) < 1e-12) return false;
+    const a = new Vector3(near.x / near.w, near.y / near.w, near.z / near.w);
+    const b = new Vector3(far.x / far.w, far.y / far.w, far.z / far.w);
+    for (const o of this.objects) if (o.hit(a, b)) return true;
+    return false;
+  }
+
   dispose() {
     this.map.off("styledata", this.attach);
     try {
@@ -337,6 +356,38 @@ export class MeshObject {
     this.host.repaint();
   }
 
+  /** Whether the segment a to b (host metres) crosses a drawn fill triangle of this mesh. */
+  hit(a: Vector3, b: Vector3): boolean {
+    if (!this.group.visible || this.disposed) return false;
+    if (this.mats.every((m) => (m.uniforms.uOpacity.value as number) <= 0)) return false;
+    const inv = new Matrix4().copy(this.group.matrix).invert();
+    const o = a.clone().applyMatrix4(inv);
+    const d = b.clone().applyMatrix4(inv).sub(o);
+    const n = this.fillGeo.drawRange.count;
+    const p = this.pos;
+    const ix = this.idx;
+    const v0 = new Vector3(), e1 = new Vector3(), e2 = new Vector3(), q = new Vector3(), s = new Vector3(), r = new Vector3();
+    for (let t = 0; t + 2 < n && t + 2 < ix.length; t += 3) {
+      // Moller-Trumbore
+      v0.fromArray(p, ix[t] * 3);
+      e1.fromArray(p, ix[t + 1] * 3).sub(v0);
+      e2.fromArray(p, ix[t + 2] * 3).sub(v0);
+      q.crossVectors(d, e2);
+      const det = e1.dot(q);
+      if (Math.abs(det) < 1e-12) continue;
+      const f = 1 / det;
+      s.subVectors(o, v0);
+      const u = f * s.dot(q);
+      if (u < 0 || u > 1) continue;
+      r.crossVectors(s, e1);
+      const v = f * d.dot(r);
+      if (v < 0 || u + v > 1) continue;
+      const k = f * e2.dot(r);
+      if (k >= 0 && k <= 1) return true;
+    }
+    return false;
+  }
+
   setVisible(v: boolean) {
     if (this.group.visible === v) return;
     this.group.visible = v;
@@ -386,6 +437,11 @@ export class MeshObject {
     this.host.repaint();
     releaseHost(this.host);
   }
+}
+
+/** Whether a screen point on this map falls on any shown 3D shape (a design or the allowed space). */
+export function sceneHitAt(map: MapLibreMap, x: number, y: number): boolean {
+  return hosts.get(map)?.hit(x, y) ?? false;
 }
 
 export async function createMeshObject(map: MapLibreMap): Promise<MeshObject> {
