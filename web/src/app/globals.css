@@ -230,8 +230,8 @@
 .brand-mark { position: absolute; z-index: 3; top: 16px; left: 18px; width: 40px; height: auto; fill: var(--brand); pointer-events: none; }
 @media (max-width: 639px) { .brand-mark { display: none; } }
 
-/* Share, top right beside the map's zoom and compass buttons */
-.map-share { position: absolute; z-index: 3; top: 10px; right: 50px; }
+/* Share, in the right column under the 3D or top view switch */
+.map-share { position: absolute; z-index: 2; top: 160px; right: 10px; }
 /* camera shutter: a short white flash over the map when a view is captured */
 .map-panel.map-flash::after { content: ""; position: absolute; inset: 0; z-index: 50; background: #fff; pointer-events: none; animation: map-flash 450ms ease-out forwards; }
 @keyframes map-flash { from { opacity: 0.7; } to { opacity: 0; } }
@@ -278,8 +278,8 @@
 }
 @media (max-width: 639px) {
   .map-hints, .rail-hints { display: none; }
-  .map-share { top: 56px; right: 58px; }
-  .map-share-label { display: none; }
+  .map-share { top: 158px; }
+  .map-share [data-slot="button"] { width: 40px; height: 40px; }
 }
 .map-note {
   padding: 4px 10px; border-radius: 999px;

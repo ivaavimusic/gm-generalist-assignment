@@ -29,7 +29,7 @@ function flash() {
   setTimeout(() => el.classList.remove("map-flash"), 500);
 }
 
-/** Top right: save the current view as an image, or download a PDF report of the plot and the chosen design. */
+/** Right column, under the 3D or top view switch: save the current view as an image, or download a PDF report of the plot and the chosen design. */
 export function ShareMenu() {
   const map = useMap();
   const { ring, buildingType } = usePlot();
@@ -110,9 +110,8 @@ export function ShareMenu() {
   return (
     <div className="map-share">
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" size="sm" aria-label="Share" />}>
+        <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Share" title="Share" />}>
           <Share2Icon />
-          <span className="map-share-label">Share</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-52">
           <DropdownMenuItem onClick={saveImage} disabled={!map}>
