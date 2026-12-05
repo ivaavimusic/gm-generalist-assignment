@@ -63,6 +63,7 @@
   --popover: #ffffff;
   --popover-foreground: #0a0a0a;
   --primary: #0a0a0a;
+  --brand: #224f2c;
   --primary-foreground: #ffffff;
   --secondary: #f5f5f5;
   --secondary-foreground: #0a0a0a;
@@ -110,6 +111,7 @@
   --popover: #141414;
   --popover-foreground: #ececec;
   --primary: #ececec;
+  --brand: #cfe3d3;
   --primary-foreground: #0c0c0c;
   --secondary: #161616;
   --secondary-foreground: #ececec;
@@ -223,6 +225,10 @@
   .tool-rail:hover, .tool-rail:has(:focus-visible) { width: 172px; }
   .tool-rail:hover .rail-label, .tool-rail:has(:focus-visible) .rail-label { opacity: 1; transition-delay: 60ms; }
 }
+
+/* General Machines mark, top left over the map (hidden on phones, where the tool row takes the top) */
+.brand-mark { position: absolute; z-index: 3; top: 16px; left: 18px; width: 40px; height: auto; fill: var(--brand); pointer-events: none; }
+@media (max-width: 639px) { .brand-mark { display: none; } }
 
 /* 3D or top view switch, under the map's zoom and compass buttons */
 .map-view-toggle { position: absolute; z-index: 2; top: 116px; right: 10px; }
