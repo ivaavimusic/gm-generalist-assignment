@@ -17,18 +17,13 @@ function setSheet(key: string | null) {
   sheetListeners.forEach((cb) => cb());
 }
 
-/** Open or folded state of a floating panel. On wider screens it is remembered across reloads; on phones
- * the panels start folded and opening one folds the other. Panels only render on the client once a plot
- * exists, so reading storage in the initial state is safe. */
+/** Open or folded state of a floating panel. On wider screens every visit starts with the panels open
+ * (a fold lasts for the visit, not across reloads); on phones the panels start folded, so the map shows,
+ * and opening one folds the other. */
 export function usePanelOpen(key: string, initial = true) {
-  const storeKey = `gm-panel-${key}`;
   const phone = useMedia(PHONE_QUERY);
   const sheet = useSyncExternalStore(subscribeSheet, () => sheetOpen, () => null);
-  const [wide, setWide] = useState<boolean>(() => {
-    if (typeof window === "undefined") return initial;
-    const v = window.localStorage.getItem(storeKey);
-    return v === null ? initial : v === "1";
-  });
+  const [wide, setWide] = useState<boolean>(initial);
   const setOpen = useCallback(
     (v: boolean) => {
       if (window.matchMedia(PHONE_QUERY).matches) {
@@ -37,13 +32,8 @@ export function usePanelOpen(key: string, initial = true) {
         return;
       }
       setWide(v);
-      try {
-        window.localStorage.setItem(storeKey, v ? "1" : "0");
-      } catch {
-        // storage can be blocked; the panel still works for this visit
-      }
     },
-    [key, storeKey],
+    [key],
   );
   return [phone ? sheet === key : wide, setOpen] as const;
 }

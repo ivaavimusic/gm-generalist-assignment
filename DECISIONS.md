@@ -147,3 +147,6 @@ Format: **Call.** Why. Alternatives. Revisit if.
 
 ## 2026-12-05 General Machines mark on the site
 The founder asked for the General Machines mark top left and as the favicon. Recreated as SVG from a screenshot (no official file found offline). Green #224f2c on light, pale #cfe3d3 on dark, through the `--brand` token. Hidden on phones, where the tool row takes the top.
+
+## 2026-12-05 Panels open on every visit
+The founder asked for Rules and Designs to be open by default. They were open by default but a fold was remembered across reloads, so a folded panel stayed folded. Now every visit on a laptop starts with both open; a fold lasts for the visit. Phones still start folded so the map shows, one panel open at a time.
