@@ -1,7 +1,7 @@
 "use client";
 
 import { useReplacedCount } from "@/components/rules/replaced-store";
-import { PHONE_QUERY, TOUCH_QUERY, useMedia } from "@/lib/use-media";
+import { TOUCH_QUERY, useMedia } from "@/lib/use-media";
 import { useLiveAnalysisContext } from "./analysis-context";
 import { statusMessage } from "./messages";
 import type { usePlotDrawing } from "./use-plot-drawing";
@@ -10,8 +10,7 @@ import type { usePlotDrawing } from "./use-plot-drawing";
 export function PlotStatus({ d }: { d: ReturnType<typeof usePlotDrawing> }) {
   const { result, site, input } = useLiveAnalysisContext();
   const replaced = useReplacedCount();
-  // phones have the tools in a row at the top, and fingers tap rather than click
-  const phone = useMedia(PHONE_QUERY);
+  // fingers tap rather than click
   const touch = useMedia(TOUCH_QUERY);
   const base = d.blocked
     ? { tone: "error" as const, text: d.blocked }
@@ -20,7 +19,7 @@ export function PlotStatus({ d }: { d: ReturnType<typeof usePlotDrawing> }) {
       : d.hasPlot
         ? statusMessage(result, site, input)
         : d.ready
-          ? { tone: "info" as const, text: phone ? "Draw a plot, or pick a shape above" : "Draw a plot, or pick a shape on the left" }
+          ? { tone: "info" as const, text: "Draw a plot, or pick a shape on the left" }
           : null;
   // say when existing buildings on the plot are taken down for the new one
   const msg =

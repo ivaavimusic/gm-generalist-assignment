@@ -226,7 +226,7 @@
   .tool-rail:hover .rail-label, .tool-rail:has(:focus-visible) .rail-label { opacity: 1; transition-delay: 60ms; }
 }
 
-/* General Machines mark, top left over the map (hidden on phones, where the tool row takes the top) */
+/* General Machines mark, top left over the map (hidden on phones, where the terms note takes the top left) */
 .brand-mark { position: absolute; z-index: 3; top: 16px; left: 18px; width: 40px; height: auto; fill: var(--brand); pointer-events: none; }
 @media (max-width: 639px) { .brand-mark { display: none; } }
 
@@ -236,18 +236,17 @@
 .map-panel.map-flash::after { content: ""; position: absolute; inset: 0; z-index: 50; background: #fff; pointer-events: none; animation: map-flash 450ms ease-out forwards; }
 @keyframes map-flash { from { opacity: 0.7; } to { opacity: 0; } }
 
-/* Zone shading switch, under Share, and its legend at the bottom left */
+/* Zone shading switch, under Share, and its legend at the bottom left (swatch colours come from components/map/layers.ts) */
 .map-zones { position: absolute; z-index: 2; top: 204px; right: 10px; }
 .map-zones [data-on] { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
 .zone-legend { position: absolute; z-index: 2; left: 18px; bottom: 64px; min-width: 11rem; }
 .zone-legend-title { font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
 .zone-legend-row { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 8px; font-size: 0.8125rem; }
 .zone-legend-row .mono { font-size: 0.75rem; color: var(--muted-foreground); }
-.zone-legend-swatch { width: 14px; height: 14px; border-radius: 3px; background: var(--brand); }
+.zone-legend-swatch { width: 14px; height: 14px; border-radius: 3px; }
 @media (max-width: 639px) {
-  .map-zones { top: 206px; }
-  .map-zones [data-slot="button"] { width: 40px; height: 40px; }
-  .zone-legend { left: 10px; top: 104px; bottom: auto; min-width: 0; }
+  .map-zones { top: 154px; }
+  .zone-legend { left: 8px; top: 48px; bottom: auto; min-width: 0; }
 }
 
 /* 3D or top view switch, under the map's zoom and compass buttons */
@@ -292,8 +291,7 @@
 }
 @media (max-width: 639px) {
   .map-hints { display: none; }
-  .map-share { top: 158px; }
-  .map-share [data-slot="button"] { width: 40px; height: 40px; }
+  .map-share { top: 106px; }
 }
 .map-note {
   padding: 4px 10px; border-radius: 999px;
@@ -527,27 +525,24 @@ html[data-scrubbing], html[data-scrubbing] * { cursor: ew-resize !important; use
  map, scrolling inside), and the status line, attribution and plot bar sit above the sheet. The sheet's height from
  the map bottom is --sheet-h, set by components/draw/plot-workspace.tsx. Every tap target is at least 40px. */
 @media (max-width: 639px) {
+  /* tools: a short column on the left (like TradingView), centred in the map above the sheet */
   .tool-rail, .tool-rail:hover, .tool-rail:has(:focus-visible) {
-    top: 8px; left: 8px; right: 8px; transform: none; width: auto;
-    flex-direction: row; justify-content: space-between; gap: 0; padding: 4px;
-    overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain;
+    left: 8px; top: calc((100% - var(--sheet-h, 0px)) / 2); width: auto; padding: 4px;
   }
-  .tool-rail::-webkit-scrollbar { display: none; }
-  .tool-rail .rail-tool { width: 40px; height: 40px; flex-shrink: 0; justify-content: center; padding: 0; }
+  .tool-rail .rail-tool { width: 40px; height: 40px; justify-content: center; padding: 0; }
   .tool-rail .rail-label { display: none; }
-  .tool-rail .rail-sep { width: 1px; height: auto; margin: 8px 0; }
 
-  /* map buttons under the tool row; pinch zooms, so only the compass stays beside the 3D or top switch */
-  .map-stage .maplibregl-ctrl-top-right { top: 52px; }
+  /* right column: compass, 3D or top, Share, zones, all the same 40px square */
+  .map-stage .maplibregl-ctrl-top-right { top: 0; }
   .map-stage .maplibregl-ctrl-group .maplibregl-ctrl-zoom-in,
   .map-stage .maplibregl-ctrl-group .maplibregl-ctrl-zoom-out { display: none; }
   .map-stage .maplibregl-ctrl-group button { width: 40px; height: 40px; }
-  .map-view-toggle { top: 110px; }
-  .map-view-toggle [data-slot="button"] { width: 40px; height: 40px; }
+  .map-view-toggle { top: 58px; }
+  :is(.map-view-toggle, .map-share, .map-zones) button { width: 40px; height: 40px; border-radius: calc(var(--radius) * 0.6); }
   .map-stage .maplibregl-ctrl-bottom-right { bottom: var(--sheet-h, 0px); }
 
-  /* the terms note goes to the top left, under the tool row */
-  .map-foot { top: 60px; bottom: auto; left: 8px; }
+  /* the terms note goes to the top left */
+  .map-foot { top: 10px; bottom: auto; left: 8px; }
 
   /* the status line is the sheet's first row (components/draw/plot-workspace.tsx puts it there) */
   .map-overlay > .map-status {

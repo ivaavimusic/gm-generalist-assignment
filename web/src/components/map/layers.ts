@@ -30,20 +30,27 @@ const LIGHT: Record<MapTheme, LightSpecification> = {
   dark: { anchor: "viewport", color: "#ffffff", intensity: 0.25, position: [1.15, 200, 40] },
 };
 
-/** Zone shading: the brand green, fainter where the zone allows less floor area (FAR 5) and stronger where it allows more (FAR 8). */
-const TINT: Record<MapTheme, string> = { light: "#224f2c", dark: "#cfe3d3" };
-/** [FAR, opacity] stops: one clear step between each of the area's zones (5, 7, 8). */
-const TINT_STOPS: [number, number][] = [[5, 0.05], [7, 0.16], [8, 0.3]];
-/** The shading's opacity for a floor area ratio, shared by the map and the legend. */
-export function tintOpacity(far: number) {
-  const s = TINT_STOPS;
-  if (far <= s[0][0]) return s[0][1];
-  for (let i = 1; i < s.length; i++) {
-    const [f0, o0] = s[i - 1];
-    const [f1, o1] = s[i];
-    if (far <= f1) return o0 + ((far - f0) / (f1 - f0)) * (o1 - o0);
-  }
-  return s[s.length - 1][1];
+/**
+ * Zone shading: one colour per floor area limit, warmer where the zone allows more building
+ * (like the city plan's own key, where denser housing is darker and warmer).
+ */
+export const TINT_COLOURS: { far: number; light: string; dark: string }[] = [
+  { far: 5, light: "#e9c46a", dark: "#e9c46a" },
+  { far: 7, light: "#e07a2f", dark: "#f08a3c" },
+  { far: 8, light: "#b23a2e", dark: "#e0574a" },
+];
+export const TINT_OPACITY: Record<MapTheme, number> = { light: 0.28, dark: 0.3 };
+
+/** The shading colour for a floor area ratio (the nearest step at or below it). */
+export function tintColour(far: number, theme: MapTheme) {
+  let c = TINT_COLOURS[0];
+  for (const t of TINT_COLOURS) if (far >= t.far) c = t;
+  return c[theme];
+}
+
+function tintExpr(theme: MapTheme): ExpressionSpecification {
+  const [first, ...rest] = TINT_COLOURS;
+  return ["step", ["get", "far"], first[theme], ...rest.flatMap((t) => [t.far, t[theme]])] as ExpressionSpecification;
 }
 
 /** Show or hide the zone shading. */
@@ -69,8 +76,8 @@ export function addBmaLayers(map: Map, data: BmaData, theme: MapTheme, labelFont
     filter: ["==", ["geometry-type"], "Polygon"],
     layout: { visibility: "none" },
     paint: {
-      "fill-color": TINT[theme],
-      "fill-opacity": ["interpolate", ["linear"], ["get", "far"], ...TINT_STOPS.flat()] as ExpressionSpecification,
+      "fill-color": tintExpr(theme),
+      "fill-opacity": TINT_OPACITY[theme],
       "fill-antialias": false,
     },
   });
@@ -126,7 +133,10 @@ export function themeBmaLayers(map: Map, theme: MapTheme) {
   map.setLight(LIGHT[theme]);
   if (map.getLayer(LAYER.roads)) map.setPaintProperty(LAYER.roads, "line-color", p.road);
   if (map.getLayer(LAYER.zones)) map.setPaintProperty(LAYER.zones, "line-color", p.zone);
-  if (map.getLayer(LAYER.zoneTint)) map.setPaintProperty(LAYER.zoneTint, "fill-color", TINT[theme]);
+  if (map.getLayer(LAYER.zoneTint)) {
+    map.setPaintProperty(LAYER.zoneTint, "fill-color", tintExpr(theme));
+    map.setPaintProperty(LAYER.zoneTint, "fill-opacity", TINT_OPACITY[theme]);
+  }
   if (map.getLayer(LAYER.zoneLabels)) {
     map.setPaintProperty(LAYER.zoneLabels, "text-color", p.label);
     map.setPaintProperty(LAYER.zoneLabels, "text-halo-color", p.halo);

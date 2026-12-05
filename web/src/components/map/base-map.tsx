@@ -125,11 +125,15 @@ export function BaseMap() {
       // and tilts (up and down) in every browser. Bearing is unbounded, so the view turns a full 360.
       type Gesture = Event & { rotation: number };
       let g0 = 0;
+      // iOS Safari sends a touch pinch as these same events: leave those to the map, or pinch zoom stops working
+      const touch = () => window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
       canvas.addEventListener("gesturestart", (e) => {
+        if (touch()) return;
         e.preventDefault();
         g0 = map?.getBearing() ?? 0;
       }, { signal: abort.signal });
       canvas.addEventListener("gesturechange", (e) => {
+        if (touch()) return;
         e.preventDefault();
         map?.jumpTo({ bearing: g0 - (e as Gesture).rotation });
       }, { signal: abort.signal });

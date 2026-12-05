@@ -162,3 +162,6 @@ Follow-up, same day: instead of only letting go, design cards built for another 
 
 ## 2026-12-05 Zone shading by floor area limit
 A Layers button on the right shades each zone in the brand green, faint for FAR 5 (Yor 7), stronger for 7 (Yor 9) and 8 (Yor 10), with a small legend. Off by default so the map stays calm. One colour scale, not the city plan's official land-use colours, because only the floor area limit differs between the area's three zones and a scale reads as "more or less building" at a glance. A satellite or day map mode was considered and skipped: it needs another imagery source and licence, and the 3D buildings already show the real site.
+
+## 2026-12-05 Phone tools as a left column; zone colours by hue
+Founder picked the left rail (like TradingView) over a bottom bar or a single + button. On phones the tools are a short column on the left (Select, Draw, a Shapes menu, Controls, theme); undo, redo and delete are in the bar under the selected plot. The right column buttons are all 40px squares. Zone shading now uses three hues (yellow FAR 5, orange FAR 7, red FAR 8) instead of shades of one green, at the founder's request, so each boundary stands out. Pinch zoom on iPhone was blocked by the trackpad rotate handler (Safari sends a pinch as the same gesture events); that handler now runs only on mouse and trackpad devices.

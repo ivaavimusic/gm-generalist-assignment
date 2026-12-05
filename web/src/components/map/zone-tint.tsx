@@ -4,7 +4,8 @@ import { LayersIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { setZoneTint, tintOpacity } from "./layers";
+import { useTheme } from "next-themes";
+import { setZoneTint, TINT_OPACITY, tintColour } from "./layers";
 import { useMap } from "./map-context";
 
 /** The zones in the demo area, most floor area first (BMA city plan 2556). */
@@ -18,6 +19,7 @@ const ZONES = [
 export function ZoneTint() {
   const map = useMap();
   const [on, setOn] = useState(false);
+  const theme = useTheme().resolvedTheme === "dark" ? "dark" : "light";
   useEffect(() => {
     if (map) setZoneTint(map, on);
   }, [map, on]);
@@ -42,7 +44,7 @@ export function ZoneTint() {
             <span className="zone-legend-title mono">Floor area limit</span>
             {ZONES.map((z) => (
               <span key={z.name} className="zone-legend-row">
-                <span className="zone-legend-swatch" style={{ opacity: tintOpacity(z.far) }} />
+                <span className="zone-legend-swatch" style={{ background: tintColour(z.far, theme), opacity: Math.min(1, TINT_OPACITY[theme] * 2.5) }} />
                 {z.name}
                 <span className="mono">FAR {z.far}</span>
               </span>
