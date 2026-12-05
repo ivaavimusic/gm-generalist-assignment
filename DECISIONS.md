@@ -150,3 +150,8 @@ The founder asked for the General Machines mark top left and as the favicon. Rec
 
 ## 2026-12-05 Panels open on every visit
 The founder asked for Rules and Designs to be open by default. They were open by default but a fold was remembered across reloads, so a folded panel stayed folded. Now every visit on a laptop starts with both open; a fold lasts for the visit. Phones still start folded so the map shows, one panel open at a time.
+
+## 2026-12-05 Sharing, a one-time hint, drag-to-change fields (founder's calls)
+- Share menu in the map's right column: Save image (map canvas with the 3D shapes, a shutter flash and a toast with Save) and Download report (PDF made in the browser with jsPDF: 3D view, a straight-down view, site, rules with sources, the picked design or else the first that fits, its checklist, an indicative-only footer). No share link: it would need the plot state in the URL, left for later.
+- The view controls hint shows on the first visit only, fades after the first tilt, turn or zoom or 10 s, and comes back from the ? in the tool rail. A tour was judged too heavy and a welcome dialog would block the first look at the map.
+- W, D and Angle have drag handles (arrows and label): 0.1 m or 0.5 degrees per pixel, ten times with Shift, live, one undo step per drag.
