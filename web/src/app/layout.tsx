@@ -16,7 +16,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
-          <Toaster position="bottom-center" />
+          <Toaster position="top-center" offset={16} mobileOffset={{ top: 64 }} />
         </ThemeProvider>
       </body>
     </html>

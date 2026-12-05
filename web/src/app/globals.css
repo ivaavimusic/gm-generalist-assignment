@@ -277,7 +277,7 @@
   .map-hints-touch { display: inline; }
 }
 @media (max-width: 639px) {
-  .map-hints, .rail-hints { display: none; }
+  .map-hints { display: none; }
   .map-share { top: 158px; }
   .map-share [data-slot="button"] { width: 40px; height: 40px; }
 }
@@ -327,6 +327,16 @@
 .plot-fields { display: flex; align-items: center; gap: 8px; padding-left: 6px; }
 .plot-field { display: flex; align-items: center; gap: 4px; }
 .plot-field label { color: var(--muted-foreground); font-size: 0.75rem; }
+/* controls dialog: three short sections of what and how */
+.controls-dialog { max-width: min(30rem, calc(100vw - 32px)); max-height: calc(100svh - 48px); overflow-y: auto; }
+.controls-section { display: flex; flex-direction: column; gap: 6px; }
+.controls-section h3 { font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
+.controls-list { display: flex; flex-direction: column; }
+.controls-row { display: grid; grid-template-columns: 9.5rem 1fr; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 0.8125rem; }
+.controls-row dt { color: var(--muted-foreground); }
+.controls-row dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+@media (max-width: 639px) { .controls-row { grid-template-columns: 7.5rem 1fr; } }
+
 /* drag handle beside a field: arrows and label, dragged sideways (or up and down) to change the value */
 .plot-scrub { display: inline-flex; align-items: center; gap: 3px; padding: 4px 2px; cursor: ew-resize; touch-action: none; user-select: none; color: var(--muted-foreground); }
 .plot-scrub svg { width: 12px; height: 12px; }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { PlotEnvelope } from "@/components/rules";
-import { MeshLayer, type MeshStyle } from "@/components/scene";
+import { usePlot } from "@/components/draw";
+import { followFrame, MeshLayer, type MeshStyle } from "@/components/scene";
 import { floorLines } from "./design-data";
 import { useDesigns } from "./designs-context";
 
@@ -18,9 +19,19 @@ const LINES: Partial<MeshStyle> = { roofOpacity: 0, wallOpacity: 0, highlightOpa
  * the next is ready, so it never blinks out.
  */
 export function DesignScene() {
-  const { result, design } = useDesigns();
+  const { result, design, forInput } = useDesigns();
+  const { ring } = usePlot();
   const placed = result?.ok && design?.status === "fit" ? design : null;
-  const frame = result?.ok ? result.frame : null;
+  // while the plot is only moved, the design slides with it at once instead of waiting for the engine
+  const madeFrame = result?.ok ? result.frame : null;
+  const madeFor = forInput?.plot;
+  const frame = useMemo(() => (madeFrame ? followFrame(madeFrame, madeFor, ring) : null), [madeFrame, madeFor, ring]);
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    // dev check: whether the design is being slid along with a moved plot right now
+    const w = window as unknown as { __gmFollow?: number };
+    if (frame && frame !== madeFrame) w.__gmFollow = (w.__gmFollow ?? 0) + 1;
+  }, [frame, madeFrame]);
   const lines = useMemo(() => (placed ? floorLines(placed) : null), [placed]);
   return (
     <>

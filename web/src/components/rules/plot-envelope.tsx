@@ -81,8 +81,8 @@ export function PlotEnvelope({ style }: { style?: EnvelopeLayerProps["style"] } 
   // the drawing tool already draws the outline
   return (
     <>
-      <EnvelopeLayer analysis={analysis} visibleClass={cls} showPlot={false} style={style} />
-      <EnvelopeLayer analysis={explore} visibleClass={explore ? cls : null} showPlot={false} style={without} />
+      <EnvelopeLayer analysis={analysis} visibleClass={cls} showPlot={false} style={style} follow={ring} />
+      <EnvelopeLayer analysis={explore} visibleClass={explore ? cls : null} showPlot={false} style={without} follow={ring} />
     </>
   );
 }

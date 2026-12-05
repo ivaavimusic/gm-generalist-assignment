@@ -3,7 +3,7 @@ import { AnalysisProvider, PlotProvider, PlotWorkspace } from "@/components/draw
 import { DesignScene, DesignsPanel, DesignsProvider } from "@/components/designs";
 import { BrandMark } from "@/components/brand";
 import { ShareMenu } from "@/components/share";
-import { BaseMap, MapHints, MapProvider, ViewToggle } from "@/components/map";
+import { BaseMap, ControlsDialog, MapHints, MapProvider, ViewToggle } from "@/components/map";
 import { RulesPanel, ViewProvider } from "@/components/rules";
 
 export default function Home() {
@@ -20,6 +20,7 @@ export default function Home() {
                   <BrandMark className="brand-mark" />
                   <ViewToggle />
                   <ShareMenu />
+                  <ControlsDialog />
                   <DesignScene />
                   <div className="map-foot">
                     <p className="map-note">
