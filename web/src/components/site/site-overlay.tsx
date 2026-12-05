@@ -345,6 +345,23 @@ export function SiteOverlay({ d, inset = 0 }: { d: Drawing; inset?: number }) {
     above = !fits && actions;
     barTop = fits ? want : actions ? actionsTop + 40 : sheetTop - (showEntry ? 76 : 28);
   }
+  // a road label along the near edge lands where the chip goes: step the chip down below any label
+  // it would cover (sizes estimated from the text; labels are centred on their point)
+  if (!above) {
+    const chipW = (zone.length + 8 + String(live.zone.far).length) * 8 + 24;
+    const barHalf = (showEntry ? Math.max(chipW, 320) : chipW) / 2;
+    const barH = showEntry ? 76 : 28;
+    const labels = anchors
+      .filter((x) => x.e.kind === "road")
+      .map((x) => ({ x: x.x, y: x.y, half: Math.min(224, (roadLabel(live, x.i).length + 9) * 7 + 20) / 2 }))
+      .sort((p, q) => p.y - q.y);
+    for (const l of labels) {
+      const across = Math.abs(l.x - barLeft) < l.half + barHalf + 6;
+      const down = l.y + 12 + 6 > barTop && l.y - 12 - 6 < barTop + barH;
+      if (across && down) barTop = l.y + 12 + 8;
+    }
+    barTop = Math.min(barTop, size.height - barH - 40);
+  }
   const entryEdge = live.entry_edge;
   const entryRoad = entryEdge !== null ? live.edges[entryEdge] : null;
   const entryValue = entryRoad?.kind === "road" ? String(roadChoices.get(entryRoad.road)?.edge ?? entryEdge) : null;
