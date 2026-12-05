@@ -1,19 +1,20 @@
 "use client";
 
-import { MousePointer2Icon, PenLineIcon, Redo2Icon, SquareIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+import { CircleHelpIcon, MousePointer2Icon, PenLineIcon, Redo2Icon, SquareIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme";
+import { showMapHints } from "@/components/map";
 import { LShapeIcon, TrapezoidIcon } from "./shape-icons";
 import type { usePlotDrawing } from "./use-plot-drawing";
 
 type Drawing = ReturnType<typeof usePlotDrawing>;
 
-function Tool({ label, icon, active, disabled, onClick }: { label: string; icon: ReactNode; active?: boolean; disabled?: boolean; onClick: () => void }) {
+function Tool({ label, icon, active, disabled, onClick, className }: { label: string; icon: ReactNode; active?: boolean; disabled?: boolean; onClick: () => void; className?: string }) {
   return (
     <Button
       variant={active ? "default" : "ghost"}
-      className="rail-tool"
+      className={className ? `rail-tool ${className}` : "rail-tool"}
       aria-label={label}
       aria-pressed={active}
       disabled={disabled}
@@ -40,6 +41,7 @@ export function ToolRail({ d }: { d: Drawing }) {
       <Tool label="Undo" icon={<Undo2Icon />} disabled={!d.history.canUndo} onClick={d.history.undo} />
       <Tool label="Redo" icon={<Redo2Icon />} disabled={!d.history.canRedo} onClick={d.history.redo} />
       <div className="rail-sep" />
+      <Tool label="Map controls" icon={<CircleHelpIcon />} onClick={showMapHints} className="rail-hints" />
       <ThemeToggle />
     </nav>
   );

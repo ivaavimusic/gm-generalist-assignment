@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AnalysisProvider, PlotProvider, PlotWorkspace } from "@/components/draw";
 import { DesignScene, DesignsPanel, DesignsProvider } from "@/components/designs";
 import { BrandMark } from "@/components/brand";
+import { ShareMenu } from "@/components/share";
 import { BaseMap, MapHints, MapProvider, ViewToggle } from "@/components/map";
 import { RulesPanel, ViewProvider } from "@/components/rules";
 
@@ -18,6 +19,7 @@ export default function Home() {
                   <BaseMap />
                   <BrandMark className="brand-mark" />
                   <ViewToggle />
+                  <ShareMenu />
                   <DesignScene />
                   <div className="map-foot">
                     <p className="map-note">

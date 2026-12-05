@@ -63,7 +63,7 @@ function sideOf(ring: LonLat[], i: number) {
 }
 
 /** The road's English name, or the side of the plot it runs along when the BMA data has no name. */
-function roadLabel(input: ResolvedInput, i: number) {
+export function roadLabel(input: ResolvedInput, i: number) {
   return shortRoadName(input.info[i]?.name) ?? `${sideOf(input.plot as LonLat[], i)} road`;
 }
 
