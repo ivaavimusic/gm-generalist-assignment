@@ -7,6 +7,7 @@ import { PanelChevron, PanelHeader, usePanelOpen } from "@/components/panels";
 import { zoneCodeEn } from "@/lib/road-names";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveAnalysisContext } from "@/components/draw";
+import { useDesigns } from "@/components/designs";
 import type { HeightClass } from "@/lib/engine";
 import { CLASS_LABEL, defaultClass, ruleRows } from "./rules-data";
 import { RuleToggles } from "./rule-toggles";
@@ -16,6 +17,7 @@ import { useView } from "./view-context";
 export function RulesPanel() {
   const { result, input, site } = useLiveAnalysisContext();
   const { heightClass, setHeightClass } = useView();
+  const { design, select } = useDesigns();
   const [open, setOpen] = usePanelOpen("rules");
   if (!result?.ok) return null;
   const available = result.envelopes.map((e) => e.class);
@@ -40,7 +42,11 @@ export function RulesPanel() {
         </CardAction>
       </PanelHeader>
       <CollapsibleContent render={<CardContent className="flex flex-col gap-3" />}>
-        <Tabs value={current} onValueChange={(v) => setHeightClass(v as HeightClass)}>
+        <Tabs value={current} onValueChange={(v) => {
+            setHeightClass(v as HeightClass);
+            // a design is built for one size: picking another lets go of it, so the map never shows a tower in a 9 m space
+            if (design?.status === "fit" && design.class !== v) select(null);
+          }}>
           <TabsList>
             {(["low", "mid", "high"] as HeightClass[]).map((c) => (
               <TabsTrigger key={c} value={c} disabled={!available.includes(c)}>

@@ -155,3 +155,6 @@ The founder asked for Rules and Designs to be open by default. They were open by
 - Share menu in the map's right column: Save image (map canvas with the 3D shapes, a shutter flash and a toast with Save) and Download report (PDF made in the browser with jsPDF: 3D view, a straight-down view, site, rules with sources, the picked design or else the first that fits, its checklist, an indicative-only footer). No share link: it would need the plot state in the URL, left for later.
 - The view controls hint shows on the first visit only, fades after the first tilt, turn or zoom or 10 s, and comes back from the ? in the tool rail. A tour was judged too heavy and a welcome dialog would block the first look at the map.
 - W, D and Angle have drag handles (arrows and label): 0.1 m or 0.5 degrees per pixel, ten times with Shift, live, one undo step per drag.
+
+## 2026-12-05 Picking another size lets go of the selected design
+Each design is built for one size (Up to 9 m, Under 23 m, High-rise). Picking a different size in Rules while a design is selected now clears the selection, so the map never shows a tower inside a 9 m allowed space. Rebuilding the same design in the new size was the other option; it needs the engine to keep a design per size, which is more work than the deadline allows.
