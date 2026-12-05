@@ -30,7 +30,7 @@ import {
 } from "./design-data";
 import { DesignFigure, figureBox, type FigureBox } from "./design-figure";
 import { useDesigns } from "./designs-context";
-import { CLASS_LABEL } from "@/components/rules/rules-data";
+import { activeSize, CLASS_LABEL } from "@/components/rules/rules-data";
 import { useView } from "@/components/rules/view-context";
 import type { HeightClass } from "@/lib/engine";
 
@@ -120,9 +120,10 @@ function Checklist({ d }: { d: Design }) {
 /** The three generated designs as a carousel; the picked one shows its numbers and checklist. */
 export function DesignsPanel() {
   const { ring, buildingType, setBuildingType } = usePlot();
-  const { input: liveInput } = useLiveAnalysisContext();
+  const { input: liveInput, result: live } = useLiveAnalysisContext();
   const { result, busy, failed, selected, select, design, forInput } = useDesigns();
-  const { sizePick } = useView();
+  const { sizePick: picked } = useView();
+  const sizePick = activeSize(picked, live?.ok ? live : null);
   // a picked design that stops fitting, or is for another size than the one picked, is let go
   const stale = !!design && (design.status === "unfit" || offSize(design, sizePick));
   useEffect(() => {

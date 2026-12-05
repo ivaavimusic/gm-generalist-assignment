@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEMO_BBOX } from "@/components/map/config";
-import { createLiveSite, type EngineResult, type LonLat, type ResolvedInput, type SiteResult } from "@/lib/engine";
+import { createLiveSite, type EngineResult, type LiveInput, type LonLat, type ResolvedInput, type SiteResult } from "@/lib/engine";
 import { DEFAULT_ZONE, usePlot } from "./plot-context";
 
 export type LiveAnalysis = {
@@ -13,9 +13,13 @@ export type LiveAnalysis = {
   input: ResolvedInput | null;
   ms: number | null;
   failed: boolean;
+  /** true when the result is for the plot and choices on screen now (false while a newer one is worked out) */
+  fresh: boolean;
 };
 
-const EMPTY: LiveAnalysis = { result: null, site: null, input: null, ms: null, failed: false };
+type State = Omit<LiveAnalysis, "fresh"> & { for: LiveInput | null };
+const EMPTY: LiveAnalysis = { result: null, site: null, input: null, ms: null, failed: false, fresh: false };
+const EMPTY_STATE: State = { result: null, site: null, input: null, ms: null, failed: false, for: null };
 const AnalysisContext = createContext<LiveAnalysis | null>(null);
 
 /**
@@ -29,15 +33,15 @@ export const DEMO_AREA: LonLat[] = [[W, S], [E, S], [E, N], [W, N]];
 
 export function AnalysisProvider({ children }: { children: ReactNode }) {
   const { ring, overrides, zoneOverride, entry, buildingType } = usePlot();
-  const [state, setState] = useState<LiveAnalysis>(EMPTY);
+  const [state, setState] = useState<State>(EMPTY_STATE);
   const run = useMemo(
     () =>
       createLiveSite(
-        ({ result, ms }) =>
+        ({ result, ms }, input) =>
           setState(
             result.ok
-              ? { result: result.analysis, site: result.site, input: result.input, ms, failed: false }
-              : { ...EMPTY, result: { ok: false, error: result.error }, ms },
+              ? { result: result.analysis, site: result.site, input: result.input, ms, failed: false, for: input }
+              : { ...EMPTY_STATE, result: { ok: false, error: result.error }, ms, for: input },
           ),
         () => setState((s) => ({ ...s, failed: true })),
       ),
@@ -47,7 +51,14 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
     if (!ring) return;
     run({ plot: ring, overrides, zone: zoneOverride, fallback_zone: DEFAULT_ZONE, entry, bounds: DEMO_AREA, building_type: buildingType });
   }, [ring, overrides, zoneOverride, entry, buildingType, run]);
-  const value = ring ? state : EMPTY;
+  const f = state.for;
+  const fresh = !!f && f.plot === ring && f.overrides === overrides && f.zone === zoneOverride && f.entry === entry && f.building_type === buildingType;
+  const value = useMemo<LiveAnalysis>(() => {
+    if (!ring) return EMPTY;
+    const { for: _for, ...rest } = state;
+    void _for;
+    return { ...rest, fresh };
+  }, [ring, state, fresh]);
   return <AnalysisContext.Provider value={value}>{children}</AnalysisContext.Provider>;
 }
 

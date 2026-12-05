@@ -39,6 +39,11 @@ function officeRow(u: UseLimit): RuleRow {
 }
 
 /** The class to show when the user has not picked one: the largest the plot allows. */
+/** The size picked in Rules, if this plot has it (a size picked on an earlier plot may not exist on this one). */
+export function activeSize(pick: HeightClass | null, a: Analysis | null | undefined): HeightClass | null {
+  return pick && a?.envelopes.some((e) => e.class === pick) ? pick : null;
+}
+
 export function defaultClass(a: Analysis): HeightClass {
   const order: HeightClass[] = ["high", "mid", "low"];
   return order.find((c) => a.envelopes.some((e) => e.class === c && e.footprint_area > 0)) ?? "low";

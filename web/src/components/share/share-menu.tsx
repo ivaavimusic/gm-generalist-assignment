@@ -11,12 +11,13 @@ import { useMap } from "@/components/map";
 import { useDesigns } from "@/components/designs";
 import { checkValues, checksText, designRows, m, sortedChecks, STRATEGY_LETTER, STRATEGY_NAME, TYPE_NAME } from "@/components/designs/design-data";
 import { CLASS_LABEL, defaultClass, useView } from "@/components/rules";
-import { ruleRows } from "@/components/rules/rules-data";
+import { activeSize, ruleRows } from "@/components/rules/rules-data";
+import { ISO_VIEW, TOP_VIEW } from "@/components/map/base-map";
 import { roadLabel } from "@/components/site/site-overlay";
 import { fmtWidth } from "@/components/site/site-data";
 import { zoneCodeEn } from "@/lib/road-names";
 import type { LonLat } from "@/lib/engine";
-import { captureMap, captureTopView, download, stamp } from "./capture";
+import { captureMap, captureViews, download, stamp } from "./capture";
 import { buildReport, type ReportData, type ReportRow } from "./report";
 
 /** A short white flash over the map, like a camera shutter. */
@@ -33,11 +34,13 @@ function flash() {
 export function ShareMenu() {
   const map = useMap();
   const { ring, buildingType } = usePlot();
-  const { result, input, site } = useLiveAnalysisContext();
-  const { result: designs, design } = useDesigns();
-  const { heightClass } = useView();
+  const { result, input, site, fresh } = useLiveAnalysisContext();
+  const { result: designs, design, fresh: designsFresh, failed: designsFailed } = useDesigns();
+  const { heightClass, sizePick } = useView();
   const [busy, setBusy] = useState(false);
-  const canReport = !!ring && !!result?.ok && !!input;
+  const ready = !!ring && !!result?.ok && !!input;
+  // only once the rules and designs on screen are for this exact plot, so the report never mixes two
+  const canReport = ready && fresh && (designsFresh || designsFailed);
 
   const saveImage = async () => {
     if (!map) return;
@@ -52,15 +55,19 @@ export function ShareMenu() {
   };
 
   const report = async () => {
-    if (!map || !ring || !result?.ok || !input) return;
+    if (!map || !ring || !result?.ok || !input || !canReport) return;
     setBusy(true);
     const id = toast.loading("Preparing the report");
     try {
-      const view3d = await captureMap(map);
-      const topView = await captureTopView(map, ring as LonLat[]);
+      const { view3d, topView } = await captureViews(map, ring as LonLat[], ISO_VIEW, TOP_VIEW);
 
+      // the design: the picked one, else the first that fits the size picked in Rules (any size if none was picked)
+      const size = activeSize(sizePick, result);
+      const fit = designsFresh && designs?.ok ? designs.designs.filter((d) => d.status === "fit") : [];
+      const pick = design?.status === "fit" ? design : fit.find((d) => d.status === "fit" && (!size || d.class === size));
       const available = result.envelopes.map((e) => e.class);
-      const cls = heightClass && available.includes(heightClass) ? heightClass : defaultClass(result);
+      const wanted = pick?.status === "fit" ? pick.class : heightClass;
+      const cls = wanted && available.includes(wanted) ? wanted : defaultClass(result);
       const env = result.envelopes.find((e) => e.class === cls) ?? result.envelopes[0];
       const [lon, lat] = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]);
       const zone = zoneCodeEn(site?.ok && site.site.zone && input.zone_detected ? site.site.zone.subzone : input.zone.code);
@@ -76,8 +83,6 @@ export function ShareMenu() {
       ];
       const rules: ReportRow[] = env ? ruleRows(result, env, input, site).map((r) => ({ ...r })) : [];
 
-      const fit = designs?.ok ? designs.designs.filter((d) => d.status === "fit") : [];
-      const pick = design?.status === "fit" ? design : fit[0];
       const data: ReportData = {
         date: new Date(),
         view3d,
@@ -95,7 +100,11 @@ export function ShareMenu() {
                 checks: sortedChecks(pick).map((c) => ({ pass: c.pass, label: c.label, ...checkValues(c), source: c.source })),
               }
             : null,
-        noDesign: "No design fits this plot under every rule.",
+        noDesign: !designsFresh
+          ? "Designs could not be worked out for this plot."
+          : size && fit.length
+            ? `No design is built for ${CLASS_LABEL[size]} on this plot.`
+            : "No design fits this plot under every rule.",
       };
       const blob = await buildReport(data);
       download(blob, `plot-report-${stamp()}.pdf`);
@@ -120,7 +129,7 @@ export function ShareMenu() {
           </DropdownMenuItem>
           <DropdownMenuItem onClick={report} disabled={!canReport || busy}>
             <FileDownIcon />
-            {canReport ? "Download report" : "Download report, draw a plot first"}
+            {canReport ? "Download report" : ready ? "Download report, updating" : "Download report, draw a plot first"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
