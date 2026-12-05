@@ -1,6 +1,7 @@
 "use client";
 
-import { Redo2Icon, RotateCcwIcon, RotateCwIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+import { MoveHorizontalIcon, Redo2Icon, RotateCcwIcon, RotateCwIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,11 +14,67 @@ import { resizedRing, type useTransformGestures } from "./use-transform-gestures
 const STEP = 15;
 const MAX_SIDE = 2000;
 
-/** A small number box that applies on Enter or when left. It shows the live value again whenever that changes. */
-function Field({ id, label, value, unit, onCommit }: { id: string; label: string; value: string; unit: string; onCommit: (v: number) => void }) {
+type Scrub = { step: number; start: () => void; end: () => void };
+
+/**
+ * A small number box that applies on Enter or when left. It shows the live value again whenever that changes.
+ * With `scrub`, the arrows and the label beside it drag the value: right or up for more, left or down for less,
+ * one `step` per pixel (ten with Shift), live while dragging, one undo step per drag.
+ */
+function Field({ id, label, value, unit, onCommit, scrub }: { id: string; label: string; value: string; unit: string; onCommit: (v: number) => void; scrub?: Scrub }) {
+  // the drag outlives renders; it always calls the newest commit, made from the plot as it is now
+  const latest = useRef(onCommit);
+  useEffect(() => {
+    latest.current = onCommit;
+  });
+  const onScrubDown = (e: React.PointerEvent<HTMLSpanElement>) => {
+    if (!scrub || e.button !== 0) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const v0 = Number(value);
+    let moved = false;
+    let last = v0;
+    const move = (ev: PointerEvent) => {
+      // horizontal drags read left to right, vertical ones bottom to top
+      const d = ev.clientX - x0 - (ev.clientY - y0);
+      if (!moved && Math.abs(d) < 3) return;
+      if (!moved) {
+        moved = true;
+        scrub.start();
+        document.documentElement.dataset.scrubbing = "";
+      }
+      const v = Math.round((v0 + d * scrub.step * (ev.shiftKey ? 10 : 1)) / scrub.step) * scrub.step;
+      if (v !== last) {
+        last = v;
+        latest.current(Number(v.toFixed(4)));
+      }
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      if (moved) {
+        delete document.documentElement.dataset.scrubbing;
+        scrub.end();
+      }
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
   return (
     <div className="plot-field">
-      <Label htmlFor={id}>{label}</Label>
+      {scrub ? (
+        <span className="plot-scrub" onPointerDown={onScrubDown} title={`Drag to change ${label.toLowerCase()}`}>
+          <MoveHorizontalIcon aria-hidden />
+          <Label htmlFor={id}>{label}</Label>
+        </span>
+      ) : (
+        <Label htmlFor={id}>{label}</Label>
+      )}
       <Input
         key={value}
         id={id}
@@ -68,6 +125,15 @@ export function PlotActions({ d, g, inset = 0 }: { d: ReturnType<typeof usePlotD
     if (ok(w) && ok(h)) d.setOutline(resizedRing(ring as LonLat[], angle, w, h));
   };
   const canDeleteCorner = corner !== null && ring.length > 3;
+  // a drag on a field's arrows is one gesture: one undo step, and the "not allowed" message cleared at the end
+  const scrub = (step: number): Scrub => ({
+    step,
+    start: d.history.hold,
+    end: () => {
+      d.history.release();
+      d.settle();
+    },
+  });
 
   return (
     <div className="plot-actions" style={{ left, top }} role="toolbar" aria-label="Plot actions">
@@ -95,9 +161,9 @@ export function PlotActions({ d, g, inset = 0 }: { d: ReturnType<typeof usePlotD
       </Button>
       <div className="plot-actions-sep" />
       <div className="plot-fields">
-        <Field id="plot-w" label="W" unit="metres" value={metres(box.w)} onCommit={(v) => resize(v, box.h)} />
-        <Field id="plot-d" label="D" unit="metres" value={metres(box.h)} onCommit={(v) => resize(box.w, v)} />
-        <Field id="plot-a" label="Angle" unit="degrees" value={String(Math.round(deg * 10) / 10)} onCommit={(v) => turn(v - deg)} />
+        <Field id="plot-w" label="W" unit="metres" value={metres(box.w)} onCommit={(v) => resize(v, box.h)} scrub={scrub(0.1)} />
+        <Field id="plot-d" label="D" unit="metres" value={metres(box.h)} onCommit={(v) => resize(box.w, v)} scrub={scrub(0.1)} />
+        <Field id="plot-a" label="Angle" unit="degrees" value={String(Math.round(deg * 10) / 10)} onCommit={(v) => turn(v - deg)} scrub={scrub(0.5)} />
         <div className="plot-actions-sep" />
       </div>
       {corner !== null ? (

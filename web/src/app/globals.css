@@ -327,6 +327,12 @@
 .plot-fields { display: flex; align-items: center; gap: 8px; padding-left: 6px; }
 .plot-field { display: flex; align-items: center; gap: 4px; }
 .plot-field label { color: var(--muted-foreground); font-size: 0.75rem; }
+/* drag handle beside a field: arrows and label, dragged sideways (or up and down) to change the value */
+.plot-scrub { display: inline-flex; align-items: center; gap: 3px; padding: 4px 2px; cursor: ew-resize; touch-action: none; user-select: none; color: var(--muted-foreground); }
+.plot-scrub svg { width: 12px; height: 12px; }
+.plot-scrub label { cursor: ew-resize; }
+.plot-scrub:hover, .plot-scrub:hover label { color: var(--foreground); }
+html[data-scrubbing], html[data-scrubbing] * { cursor: ew-resize !important; user-select: none; }
 .plot-field input { width: 3.75rem; height: 1.75rem; padding-inline: 6px; text-align: right; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 @media (max-width: 639px) { .plot-fields { display: none; } }
 @media (min-width: 640px) and (pointer: fine) { .plot-actions .plot-rotate-handle { display: none; } }
