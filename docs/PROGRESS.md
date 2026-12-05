@@ -35,6 +35,7 @@ Clock: started 2026-12-04 16:04 IST, deadline 2026-12-06 16:04 IST. Submit by 15
 ## Also done
 - Isometric default view with 3D or top toggle, Cmd or Ctrl drag tilt and rotate, trackpad rotate
 - Map loading screen and error state, arrival hint, always-visible Indicative only note, light and dark switch
+- 5 Dec polish: GM logo and tab icon, Share (image and PDF report), Controls window, drag arrows on W, D and Angle, click the building to select the plot, building slides with a moved plot, greyed design cards for another size, zone shading by floor area with a legend
 
 ## Blocked
 Nothing.
