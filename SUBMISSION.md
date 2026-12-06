@@ -8,12 +8,12 @@ Must be viewable by anyone with the link. Parts 3, 5, 7 and the note in part 4 a
 4. **Raw AI session transcript (your note above the link):** session 1 only (start, research, planning). It is hosted privately on Cloudflare, not in this repo; the link is in the founder's notes, not here, because this file goes public. The note (what the AI missed, how you caught it, how you researched it) is your writing.
 5. **Your setup (your words)**
 6. **Best project:** link, and which parts were yours
-7. **About you (your words).** Resume: https://ivaavi.xyz/resume/Avi_Gaba_Resume.pdf
+7. **About you (your words).** Site: https://ivaavi.xyz · Resume: https://ivaavi.xyz/resume/Avi_Gaba_Resume.pdf
 
 ## Form fields for submit_application
 full_name, email (same as start), access_key (shown once, saved outside the repo), phone with country code, current_city,
 bangalore_hybrid (Yes / Yes, would relocate / No), linkedin_url, github_url, doc_url, live_url,
-repo_url (must be PUBLIC at submit time), resume_url. Optional: x_handle, portfolio_url, project_links, note.
+repo_url (must be PUBLIC at submit time), resume_url. Optional: x_handle, portfolio_url (https://ivaavi.xyz), project_links, note.
 
 ## Before submitting
 - [ ] Repo public, README renders, no secrets (`git log -p | grep -i key` clean)
