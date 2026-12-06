@@ -1,11 +1,11 @@
 # Submission doc (copy into a public Google Doc or Notion page)
 
-Must be viewable by anyone with the link. Parts 3, 5 and 7 are the founder's own writing; the agent prepares the rest and a fact sheet below to draw from.
+Must be viewable by anyone with the link. Parts 3, 5, 7 and the note in part 4 are the founder's own writing; the agent prepares the rest and a fact sheet below to draw from.
 
 1. **Live tool:** https://gm-web.ivaavimusicproductions.workers.dev (open, no sign-in)
 2. **Code:** https://github.com/ivaavimusic/gm-generalist-assignment (make public before submitting)
 3. **One-pager (your words):** what you built, the calls you made, what you would do next
-4. **Raw AI session transcripts, from the first session (start, research, planning):** `transcripts/01-start-research-planning.txt` and `.raw.jsonl`. Publishing them is your call (repo folder, gist or drive link); they hold personal details, so check them first.
+4. **Raw AI session transcript (your note above the link):** session 1 only (start, research, planning). It is hosted privately on Cloudflare, not in this repo; the link is in the founder's notes, not here, because this file goes public. The note (what the AI missed, how you caught it, how you researched it) is your writing.
 5. **Your setup (your words)**
 6. **Best project:** link, and which parts were yours
 7. **About you (your words).** Resume: https://ivaavi.xyz/resume/Avi_Gaba_Resume.pdf
